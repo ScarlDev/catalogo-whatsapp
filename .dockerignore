@@ -1,0 +1,12 @@
+node_modules
+.next
+out
+.git
+.env
+.env.*
+!.env.example
+.uploads
+backups
+*.log
+PLAN.md
+DEPLOY.md

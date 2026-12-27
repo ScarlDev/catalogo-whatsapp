@@ -1,0 +1,160 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum PlanEstado {
+  prueba
+  activo
+  vencido
+}
+
+enum RolUsuario {
+  dueno
+  superadmin
+}
+
+enum EstadoPedido {
+  nuevo
+  confirmado
+  entregado
+  cancelado
+}
+
+model Negocio {
+  id                   String      @id @default(cuid())
+  nombre               String
+  slug                 String      @unique
+  whatsapp             String
+  logoUrl              String?     @map("logo_url")
+  logoPublicId         String?     @map("logo_public_id")
+  descripcionCorta     String?     @map("descripcion_corta")
+  metodosPagoTexto     String?     @default("Yape, Plin y efectivo") @map("metodos_pago_texto")
+  moneda               String      @default("PEN")
+  simboloMoneda        String      @default("S/") @map("simbolo_moneda")
+  pais                 String      @default("PE")
+  plan                 PlanEstado  @default(prueba)
+  pruebaTerminaEn      DateTime    @map("prueba_termina_en")
+  suscripcionTerminaEn DateTime?   @map("suscripcion_termina_en")
+  activo               Boolean     @default(true)
+  ultimoNumeroPedido   Int         @default(0) @map("ultimo_numero_pedido")
+  createdAt            DateTime    @default(now()) @map("created_at")
+  updatedAt            DateTime    @updatedAt @map("updated_at")
+
+  usuarios   Usuario[]
+  categorias Categoria[]
+  productos  Producto[]
+  pedidos    Pedido[]
+
+  @@map("negocios")
+}
+
+model Usuario {
+  id                String     @id @default(cuid())
+  negocioId         String?    @map("negocio_id")
+  nombre            String
+  email             String     @unique
+  passwordHash      String     @map("password_hash")
+  passwordChangedAt DateTime?  @map("password_changed_at")
+  rol               RolUsuario @default(dueno)
+  createdAt         DateTime   @default(now()) @map("created_at")
+  updatedAt         DateTime   @updatedAt @map("updated_at")
+
+  negocio            Negocio?            @relation(fields: [negocioId], references: [id], onDelete: Cascade)
+  tokensRecuperacion TokenRecuperacion[]
+
+  @@index([negocioId])
+  @@map("usuarios")
+}
+
+model TokenRecuperacion {
+  id        String    @id @default(cuid())
+  usuarioId String    @map("usuario_id")
+  tokenHash String    @unique @map("token_hash")
+  expiraEn  DateTime  @map("expira_en")
+  usadoEn   DateTime? @map("usado_en")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@index([usuarioId])
+  @@map("tokens_recuperacion")
+}
+
+model Categoria {
+  id        String   @id @default(cuid())
+  negocioId String   @map("negocio_id")
+  nombre    String
+  orden     Int      @default(0)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  negocio   Negocio    @relation(fields: [negocioId], references: [id], onDelete: Cascade)
+  productos Producto[]
+
+  @@index([negocioId, orden])
+  @@map("categorias")
+}
+
+model Producto {
+  id           String   @id @default(cuid())
+  negocioId    String   @map("negocio_id")
+  categoriaId  String?  @map("categoria_id")
+  nombre       String
+  descripcion  String?
+  precio       Decimal  @db.Decimal(10, 2)
+  fotoUrl      String?  @map("foto_url")
+  fotoPublicId String?  @map("foto_public_id")
+  activo       Boolean  @default(true)
+  orden        Int      @default(0)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  negocio        Negocio         @relation(fields: [negocioId], references: [id], onDelete: Cascade)
+  categoria      Categoria?      @relation(fields: [categoriaId], references: [id], onDelete: SetNull)
+  detallePedidos DetallePedido[]
+
+  @@index([negocioId, activo, orden])
+  @@index([negocioId, categoriaId])
+  @@map("productos")
+}
+
+model Pedido {
+  id              String       @id @default(cuid())
+  negocioId       String       @map("negocio_id")
+  codigo          String
+  clienteNombre   String       @map("cliente_nombre")
+  clienteTelefono String       @map("cliente_telefono")
+  notaCliente     String?      @map("nota_cliente")
+  total           Decimal      @db.Decimal(10, 2)
+  estado          EstadoPedido @default(nuevo)
+  createdAt       DateTime     @default(now()) @map("created_at")
+  updatedAt       DateTime     @updatedAt @map("updated_at")
+
+  negocio  Negocio         @relation(fields: [negocioId], references: [id], onDelete: Cascade)
+  detalles DetallePedido[]
+
+  @@unique([negocioId, codigo])
+  @@index([negocioId, createdAt])
+  @@index([negocioId, estado])
+  @@map("pedidos")
+}
+
+model DetallePedido {
+  id             String  @id @default(cuid())
+  pedidoId       String  @map("pedido_id")
+  productoId     String? @map("producto_id")
+  nombreProducto String  @map("nombre_producto")
+  precioUnitario Decimal @map("precio_unitario") @db.Decimal(10, 2)
+  cantidad       Int
+  subtotal       Decimal @db.Decimal(10, 2)
+
+  pedido   Pedido    @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
+  producto Producto? @relation(fields: [productoId], references: [id], onDelete: SetNull)
+
+  @@index([pedidoId])
+  @@map("detalle_pedidos")
+}

@@ -1,0 +1,161 @@
+# Guía de Despliegue en VM con Podman — CatálogoWhatsApp
+
+Esta guía despliega **Next.js (`standalone`) + PostgreSQL 16 + Caddy (HTTPS automático con Let's Encrypt)** en una misma VM Linux usando Podman. PostgreSQL queda aislado en una red privada interna sin exponerse a internet.
+
+---
+
+## 1. Requisitos en la VM
+- Linux (Ubuntu, Debian, Rocky, Alma o Fedora) con `podman` y `podman-compose` instalados.
+- Un dominio apuntando con registro DNS `A` a la IP pública de tu VM (ej. `tuapp.com`).
+- Firewall abriendo solo puertos `22` (SSH), `80` (HTTP) y `443` (HTTPS).
+  - *Nota Podman rootless:* para escuchar en puertos `80` y `443` sin root, habilita:
+    ```bash
+    sudo sysctl -w net.ipv4.ip_unprivileged_port_start=80
+    echo "net.ipv4.ip_unprivileged_port_start=80" | sudo tee /etc/sysctl.d/99-podman-ports.conf
+    ```
+
+---
+
+## 2. Configurar variables de producción (`.env.production`)
+
+Copia `.env.example` a `.env.production` y completa todos los valores reales:
+
+```bash
+cp .env.example .env.production
+```
+
+Ejemplo de `.env.production`:
+
+```env
+APP_DOMAIN=tuapp.com
+
+POSTGRES_USER=catalogo
+POSTGRES_PASSWORD=CAMBIA_ESTA_CLAVE_FUERTE_DE_32_CHARS
+POSTGRES_DB=catalogo_prod
+
+# Nota: el host es "db" (nombre del servicio en compose.prod.yaml)
+DATABASE_URL="postgresql://catalogo:CAMBIA_ESTA_CLAVE_FUERTE_DE_32_CHARS@db:5432/catalogo_prod?schema=public"
+
+# Genera uno seguro con: openssl rand -hex 32
+AUTH_SECRET="GENERA_UN_SECRETO_UNICO_DE_64_HEX"
+
+# Leídas en tiempo de ejecución por el servidor (no requieren reconstruir imagen al cambiarlas)
+APP_URL="https://tuapp.com"
+SOPORTE_WHATSAPP="519XXXXXXXX"
+DEMO_WHATSAPP=""
+PRECIO_PLAN_MENSUAL="S/ 29"
+PRECIO_PLAN_USD="US$ 9"
+
+# Cloudinary (obligatorio en producción para fotos de productos y logos)
+CLOUDINARY_CLOUD_NAME="tu_cloud_name"
+CLOUDINARY_API_KEY="tu_api_key"
+CLOUDINARY_API_SECRET="tu_api_secret"
+
+# Recuperación de contraseña (usa Resend o SMTP)
+MAIL_FROM="CatálogoWhatsApp <no-reply@tuapp.com>"
+RESEND_API_KEY="re_xxxxxxxxx"
+SMTP_HOST=""
+SMTP_PORT=""
+SMTP_USER=""
+SMTP_PASS=""
+```
+
+---
+
+## 3. Construir y levantar los contenedores
+
+```bash
+podman-compose -f compose.prod.yaml up -d --build
+```
+
+Verifica que los 3 contenedores estén arriba:
+
+```bash
+podman ps
+```
+
+---
+
+## 4. Aplicar migraciones, crear Superadmin y cargar tienda demo segura
+
+Aplica las migraciones de Prisma en producción:
+
+```bash
+podman exec catalogo_app prisma migrate deploy
+```
+
+Crea tu cuenta de `superadmin` (no uses contraseñas demo en producción):
+
+```bash
+podman exec \
+  -e ADMIN_EMAIL="tu@correo.com" \
+  -e ADMIN_PASSWORD="TuPasswordSegura2026!" \
+  -e ADMIN_NAME="Tu Nombre" \
+  catalogo_app node scripts/crear-superadmin.js
+```
+
+Carga la tienda demo pública `/tienda/el-buen-sabor` para que funcionen los botones **"Ver demo"** de la landing (este script NO crea cuentas con contraseñas débiles ni superadmin):
+
+```bash
+podman exec catalogo_app node scripts/seed-demo-prod.js
+```
+
+---
+
+## 5. Verificación pre-lanzamiento (obligatoria antes de abrir ventas)
+
+Valida que todas las variables críticas de producción estén configuradas (sin placeholders):
+
+```bash
+podman exec catalogo_app node scripts/check-prod-env.js
+```
+
+Verifica salud de la app y base de datos:
+
+```bash
+curl -s https://tuapp.com/api/health
+# Esperado: {"ok":true,"db":"connected"}
+```
+
+Checklist rápido en tu navegador:
+- `https://tuapp.com` → Landing con tu precio real (`PRECIO_PLAN_MENSUAL`) y botón de soporte a tu WhatsApp.
+- `https://tuapp.com/tienda/el-buen-sabor` → Tienda demo con imágenes PNG cargando y vista previa al compartir en WhatsApp.
+- `https://tuapp.com/login` → Ingresa con tu `superadmin` para abrir `/admin`.
+- Crea una cuenta de prueba, sube una foto real (confirma Cloudinary) y prueba **"¿Olvidaste tu contraseña?"** (confirma entrega real vía Resend/SMTP y que el enlace apunte a `https://tuapp.com/...`).
+
+---
+
+## 6. Respaldos automáticos diarios (`pg_dump`)
+
+Dale permisos de ejecución al script de respaldo y pruébalo:
+
+```bash
+chmod +x scripts/backup-db.sh
+./scripts/backup-db.sh
+```
+
+Agrega un cron diario a las 3:00 AM (`crontab -e`):
+
+```cron
+0 3 * * * /ruta/completa/Catalogo/scripts/backup-db.sh >> /ruta/completa/Catalogo/backups/cron.log 2>&1
+```
+
+Los respaldos se guardan comprimidos en `backups/` y los mayores a 14 días se limpian automáticamente.
+
+> **Recomendación de producción:** sincroniza la carpeta `backups/` hacia almacenamiento externo (por ejemplo Cloudflare R2, Backblaze B2 o AWS S3 usando `rclone sync`) para protegerte ante pérdida total de la VM.
+
+### Cómo restaurar un respaldo
+
+```bash
+gunzip -c backups/catalogo_prod_YYYYMMDD_HHMMSS.sql.gz | podman exec -i catalogo_postgres_prod psql -U catalogo -d catalogo_prod
+```
+
+---
+
+## 7. Actualizaciones futuras
+
+```bash
+git pull
+podman-compose -f compose.prod.yaml up -d --build
+podman exec catalogo_app prisma migrate deploy
+```

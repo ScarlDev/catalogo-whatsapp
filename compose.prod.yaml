@@ -1,0 +1,58 @@
+services:
+  db:
+    image: docker.io/library/postgres:16-alpine
+    container_name: catalogo_postgres_prod
+    restart: unless-stopped
+    env_file:
+      - .env.production
+    # PostgreSQL NO se expone a internet; solo es accesible en la red privada catalogo_net
+    volumes:
+      - catalogo_pgdata_prod:/var/lib/postgresql/data
+    networks:
+      - catalogo_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER:-catalogo}\" -d \"$${POSTGRES_DB:-catalogo_prod}\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: catalogo_app
+    restart: unless-stopped
+    env_file:
+      - .env.production
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - catalogo_net
+
+  caddy:
+    image: docker.io/library/caddy:2-alpine
+    container_name: catalogo_caddy
+    restart: unless-stopped
+    env_file:
+      - .env.production
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - app
+    networks:
+      - catalogo_net
+
+volumes:
+  catalogo_pgdata_prod:
+  caddy_data:
+  caddy_config:
+
+networks:
+  catalogo_net:
+    driver: bridge
