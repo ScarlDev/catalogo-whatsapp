@@ -10,6 +10,8 @@ import {
 } from '@/lib/env';
 import { construirUrlWhatsapp } from '@/lib/whatsapp';
 import ProductoForm from '@/components/panel/ProductoForm';
+import { ButtonLink } from '@/components/ui/Button';
+import { IconArrowLeft } from '@/components/ui/Icons';
 
 export const dynamic = 'force-dynamic';
 
@@ -50,43 +52,45 @@ export default async function NuevoProductoPage() {
         <div>
           <Link
             href="/panel/productos"
-            className="text-xs font-semibold text-emerald-700 hover:underline"
+            className="inline-flex min-h-10 items-center gap-1 rounded-[8px] px-1 text-sm font-semibold text-brand-hover hover:underline"
           >
-            ← Volver a productos
+            <IconArrowLeft className="h-4 w-4" />
+            <span>Volver a productos</span>
           </Link>
-          <h1 className="mt-1 text-2xl font-bold text-slate-900">Nuevo producto</h1>
+          <h1 className="font-display mt-1 text-2xl font-bold tracking-tight text-ink">
+            Nuevo producto
+          </h1>
         </div>
 
-        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-amber-950 shadow-sm">
-          <h2 className="text-base font-bold">
+        <div className="rounded-[14px] border border-warning-border bg-warning-bg p-6 text-warning-ink">
+          <h2 className="font-display text-lg font-bold">
             {!vigente
               ? 'Tu catálogo está pausado'
               : `Alcanzaste el límite de ${limiteProductos} productos`}
           </h2>
-          <p className="mt-1.5 text-sm text-amber-900">
+          <p className="mt-2 text-sm leading-relaxed">
             {!vigente
               ? `Tus productos e historial siguen guardados. Activa o renueva tu plan (${precioPlan}/mes) para agregar nuevos productos y volver a recibir pedidos.`
               : negocio.plan === 'prueba'
                 ? `Durante el periodo de prueba puedes subir hasta ${limiteProductos} productos (actualmente tienes ${totalProductos}). Activa el plan mensual (${precioPlan}/mes) para ampliar el límite hasta 500 productos.`
                 : `Tienes ${totalProductos} de ${limiteProductos} productos en tu catálogo. Elimina algún producto que ya no vendas o contáctanos por soporte para ampliar tu cupo.`}
           </p>
-          <div className="mt-4 flex flex-wrap gap-2">
+          <div className="mt-5 flex flex-wrap gap-2.5">
             {urlSoporte && (
-              <a
+              <ButtonLink
                 href={urlSoporte}
+                external
                 target="_blank"
                 rel="noreferrer"
-                className="rounded-xl bg-amber-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-amber-700"
+                variant="warning"
+                size="md"
               >
                 {esPeru ? 'Activar plan por Yape' : 'Activar plan por WhatsApp'}
-              </a>
+              </ButtonLink>
             )}
-            <Link
-              href="/panel/productos"
-              className="rounded-xl border border-amber-300 bg-white px-4 py-2.5 text-sm font-semibold text-amber-900 hover:bg-amber-100/50"
-            >
+            <ButtonLink href="/panel/productos" variant="secondary" size="md">
               Volver a mis productos
-            </Link>
+            </ButtonLink>
           </div>
         </div>
       </div>
@@ -95,16 +99,17 @@ export default async function NuevoProductoPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <Link
-            href="/panel/productos"
-            className="text-xs font-semibold text-emerald-700 hover:underline"
-          >
-            ← Volver a productos
-          </Link>
-          <h1 className="mt-1 text-2xl font-bold text-slate-900">Nuevo producto</h1>
-        </div>
+      <div>
+        <Link
+          href="/panel/productos"
+          className="inline-flex min-h-10 items-center gap-1 rounded-[8px] px-1 text-sm font-semibold text-brand-hover hover:underline"
+        >
+          <IconArrowLeft className="h-4 w-4" />
+          <span>Volver a productos</span>
+        </Link>
+        <h1 className="font-display mt-1 text-2xl font-bold tracking-tight text-ink">
+          Nuevo producto
+        </h1>
       </div>
 
       <ProductoForm

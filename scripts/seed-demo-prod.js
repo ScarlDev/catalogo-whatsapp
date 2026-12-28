@@ -156,14 +156,21 @@ async function main() {
     },
   ];
 
-  const fotoPorCategoria = {
-    'Pollos a la Brasa': '/demo/pollo-brasa.png',
-    'Parrillas y Broaster': '/demo/parrilla.png',
-    'Bebidas y Extras': '/demo/bebidas.png',
+  const fotoPorProducto = {
+    '1 Pollo a la Brasa Familiar': '/demo/pollo-brasa.jpg',
+    '1/2 Pollo a la Brasa': '/demo/pollo-brasa.jpg',
+    '1/4 Pollo a la Brasa (Pecho o Pierna)': '/demo/cuarto-pollo.jpg',
+    'Combo Dúo Brasa': '/demo/cuarto-pollo.jpg',
+    'Pollo Broaster Personal': '/demo/broaster-alitas.jpg',
+    'Alitas BBQ (8 unidades)': '/demo/broaster-alitas.jpg',
+    'Churrasco a la Parrilla': '/demo/parrilla.jpg',
+    'Inca Kola 1.5L': '/demo/bebidas.jpg',
+    'Jarra de Chicha Morada 1L': '/demo/bebidas.jpg',
+    'Porción Extra de Papas Fritas': '/demo/papas-fritas.jpg',
   };
 
   for (const prod of productosData) {
-    const fotoDemo = fotoPorCategoria[prod.categoria] || '/demo/pollo-brasa.png';
+    const fotoDemo = fotoPorProducto[prod.nombre] || '/demo/pollo-brasa.jpg';
     const existente = await prisma.producto.findFirst({
       where: { negocioId: negocio.id, nombre: prod.nombre },
     });
@@ -181,7 +188,7 @@ async function main() {
           orden: prod.orden,
         },
       });
-    } else if (!existente.fotoUrl || existente.fotoUrl.endsWith('.svg')) {
+    } else if (!existente.fotoUrl || existente.fotoUrl.startsWith('/demo/')) {
       await prisma.producto.update({
         where: { id: existente.id },
         data: { fotoUrl: fotoDemo },

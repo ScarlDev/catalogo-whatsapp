@@ -2,8 +2,12 @@
 
 import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import Link from 'next/link';
 import ImageUploader from '@/components/panel/ImageUploader';
+import Alert from '@/components/ui/Alert';
+import { Button, ButtonLink } from '@/components/ui/Button';
+import { FieldError, FieldLabel, Input, Select, Textarea } from '@/components/ui/FormField';
+import Switch from '@/components/ui/Switch';
+import { IconPlus } from '@/components/ui/Icons';
 
 export default function ProductoForm({
   modo = 'crear',
@@ -129,20 +133,11 @@ export default function ProductoForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
-      {exitoToast && (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
-          {exitoToast}
-        </div>
-      )}
-
-      {error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
-        </div>
-      )}
+      {exitoToast && <Alert tone="success">{exitoToast}</Alert>}
+      {error && <Alert tone="danger">{error}</Alert>}
 
       {/* 3 campos esenciales arriba para subir 10 productos en minutos */}
-      <div className="space-y-4 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
+      <div className="surface-card space-y-4 p-5">
         <ImageUploader
           valueUrl={fotoUrl}
           onChange={({ url, publicId }) => {
@@ -154,30 +149,39 @@ export default function ProductoForm({
         />
 
         <div>
-          <label htmlFor="nombre" className="block text-sm font-medium text-slate-700">
-            Nombre del producto *
-          </label>
-          <input
+          <FieldLabel htmlFor="nombre" required>
+            Nombre del producto
+          </FieldLabel>
+          <Input
             ref={nombreInputRef}
             id="nombre"
             type="text"
             required
             value={nombre}
-            onChange={(e) => setNombre(e.target.value)}
+            onChange={(e) => {
+              setNombre(e.target.value);
+              if (erroresCampo.nombre) {
+                setErroresCampo((prev) => ({ ...prev, nombre: undefined }));
+              }
+            }}
             placeholder="Ej. 1/4 Pollo a la Brasa"
-            className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200"
+            error={Boolean(erroresCampo.nombre)}
+            aria-describedby={erroresCampo.nombre ? 'err-nombre' : undefined}
+            className="mt-1.5"
           />
-          {erroresCampo.nombre && (
-            <p className="mt-1 text-xs text-red-600">{erroresCampo.nombre}</p>
-          )}
+          <FieldError id="err-nombre">{erroresCampo.nombre}</FieldError>
         </div>
 
         <div>
-          <label htmlFor="precio" className="block text-sm font-medium text-slate-700">
-            Precio *
-          </label>
-          <div className="mt-1 flex items-center rounded-xl border border-slate-300 bg-slate-50 focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-200">
-            <span className="select-none px-3 text-base font-semibold text-slate-600">
+          <FieldLabel htmlFor="precio" required>
+            Precio
+          </FieldLabel>
+          <div
+            className={`mt-1.5 flex min-h-11 items-center rounded-[10px] border bg-surface-subtle transition-colors focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/20 ${
+              erroresCampo.precio ? 'border-danger-cta' : 'border-border-control'
+            }`}
+          >
+            <span className="select-none px-3.5 text-base font-bold text-ink-secondary">
               {simboloMoneda}
             </span>
             <input
@@ -186,44 +190,48 @@ export default function ProductoForm({
               inputMode="decimal"
               required
               value={precio}
-              onChange={(e) => setPrecio(e.target.value)}
+              onChange={(e) => {
+                setPrecio(e.target.value);
+                if (erroresCampo.precio) {
+                  setErroresCampo((prev) => ({ ...prev, precio: undefined }));
+                }
+              }}
               placeholder="18.50"
-              className="w-full rounded-r-xl bg-white px-3 py-2.5 text-base text-slate-900 outline-none"
+              aria-invalid={erroresCampo.precio ? 'true' : undefined}
+              aria-describedby={erroresCampo.precio ? 'err-precio' : undefined}
+              className="tabular-nums min-h-11 w-full rounded-r-[10px] bg-surface px-3 py-2.5 text-base font-semibold text-ink placeholder:font-normal placeholder:text-ink-muted/80 focus:outline-none"
             />
           </div>
-          {erroresCampo.precio && (
-            <p className="mt-1 text-xs text-red-600">{erroresCampo.precio}</p>
-          )}
+          <FieldError id="err-precio">{erroresCampo.precio}</FieldError>
         </div>
       </div>
 
       {/* Campos opcionales */}
-      <div className="space-y-4 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
-        <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+      <div className="surface-card space-y-4 p-5">
+        <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
           Opcional (puedes llenarlo luego)
         </p>
 
         <div>
-          <div className="flex items-center justify-between">
-            <label htmlFor="categoriaId" className="block text-sm font-medium text-slate-700">
-              Categoría
-            </label>
+          <div className="flex items-center justify-between gap-2">
+            <FieldLabel htmlFor="categoriaId">Categoría</FieldLabel>
             <button
               type="button"
               onClick={() => {
                 setMostrandoNuevaCat((v) => !v);
                 setErrorNuevaCat('');
               }}
-              className="text-xs font-semibold text-emerald-700 hover:underline"
+              className="inline-flex min-h-10 items-center gap-1 rounded-[8px] px-2 text-xs font-semibold text-brand-hover hover:bg-brand-soft"
             >
-              {mostrandoNuevaCat ? 'Cancelar' : '+ Crear categoría'}
+              {!mostrandoNuevaCat && <IconPlus className="h-3.5 w-3.5" />}
+              <span>{mostrandoNuevaCat ? 'Cancelar' : 'Crear categoría'}</span>
             </button>
           </div>
 
           {mostrandoNuevaCat && (
             <div className="mt-2 space-y-1.5">
               <div className="flex gap-2">
-                <input
+                <Input
                   type="text"
                   value={nuevaCatNombre}
                   onChange={(e) => {
@@ -231,26 +239,28 @@ export default function ProductoForm({
                     if (errorNuevaCat) setErrorNuevaCat('');
                   }}
                   placeholder="Ej. Bebidas"
-                  className="flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-emerald-500"
+                  aria-label="Nombre de la nueva categoría"
+                  className="flex-1"
                 />
-                <button
+                <Button
                   type="button"
+                  variant="ink"
+                  size="md"
                   onClick={crearCategoriaRapida}
                   disabled={creandoCat}
-                  className="rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
                 >
                   {creandoCat ? '...' : 'Agregar'}
-                </button>
+                </Button>
               </div>
-              {errorNuevaCat && <p className="text-xs text-red-600">{errorNuevaCat}</p>}
+              <FieldError>{errorNuevaCat}</FieldError>
             </div>
           )}
 
-          <select
+          <Select
             id="categoriaId"
             value={categoriaId}
             onChange={(e) => setCategoriaId(e.target.value)}
-            className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 outline-none focus:border-emerald-500"
+            className="mt-1.5"
           >
             <option value="">Sin categoría (General)</option>
             {categorias.map((c) => (
@@ -258,77 +268,70 @@ export default function ProductoForm({
                 {c.nombre}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
 
         <div>
-          <label htmlFor="descripcion" className="block text-sm font-medium text-slate-700">
-            Descripción corta
-          </label>
-          <textarea
+          <FieldLabel htmlFor="descripcion">Descripción corta</FieldLabel>
+          <Textarea
             id="descripcion"
             rows={2}
             maxLength={400}
             value={descripcion}
             onChange={(e) => setDescripcion(e.target.value)}
             placeholder="Ej. Incluye papas fritas, ensalada y cremas."
-            className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 outline-none focus:border-emerald-500"
+            className="mt-1.5"
           />
         </div>
 
-        <label className="flex cursor-pointer items-center justify-between rounded-xl border border-slate-200 px-4 py-3">
-          <div>
-            <span className="block text-sm font-medium text-slate-900">
-              Visible en el catálogo
-            </span>
-            <span className="block text-xs text-slate-500">
-              Desactívalo si el producto está agotado hoy.
-            </span>
-          </div>
-          <input
-            type="checkbox"
+        <div className="border-t border-border-subtle pt-3">
+          <Switch
             checked={activo}
-            onChange={(e) => setActivo(e.target.checked)}
-            className="h-5 w-5 accent-emerald-600"
+            onChange={setActivo}
+            label="Visible en el catálogo"
+            description="Desactívalo si el producto está agotado hoy."
+            className="w-full"
           />
-        </label>
+        </div>
       </div>
 
       {/* Acciones */}
-      <div className="flex flex-col gap-2 sm:flex-row">
+      <div className="flex flex-col gap-2.5 sm:flex-row">
         {modo === 'crear' ? (
           <>
-            <button
+            <Button
               type="submit"
+              variant="primary"
+              size="lg"
               disabled={guardando}
-              className="flex-1 rounded-xl bg-emerald-600 px-5 py-3 text-base font-semibold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-60"
+              className="flex-1"
             >
               {guardando ? 'Guardando...' : 'Guardar y agregar otro'}
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="secondary"
+              size="lg"
               onClick={() => guardar({ agregarOtro: false })}
               disabled={guardando}
-              className="rounded-xl border border-slate-300 bg-white px-5 py-3 text-base font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
             >
               Guardar y volver
-            </button>
+            </Button>
           </>
         ) : (
           <>
-            <button
+            <Button
               type="submit"
+              variant="primary"
+              size="lg"
               disabled={guardando}
-              className="flex-1 rounded-xl bg-emerald-600 px-5 py-3 text-base font-semibold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-60"
+              className="flex-1"
             >
               {guardando ? 'Guardando cambios...' : 'Guardar cambios'}
-            </button>
-            <Link
-              href="/panel/productos"
-              className="rounded-xl border border-slate-300 bg-white px-5 py-3 text-center text-base font-semibold text-slate-700 hover:bg-slate-50"
-            >
+            </Button>
+            <ButtonLink href="/panel/productos" variant="secondary" size="lg">
               Cancelar
-            </Link>
+            </ButtonLink>
           </>
         )}
       </div>

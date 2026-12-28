@@ -1,6 +1,9 @@
 'use client';
 
 import { useState } from 'react';
+import Alert from '@/components/ui/Alert';
+import { Button } from '@/components/ui/Button';
+import { FieldError, FieldLabel, PasswordInput } from '@/components/ui/FormField';
 
 export default function CambiarPasswordCard() {
   const [passwordActual, setPasswordActual] = useState('');
@@ -52,91 +55,85 @@ export default function CambiarPasswordCard() {
   }
 
   return (
-    <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
-      <h2 className="text-base font-bold text-slate-900">Seguridad de tu cuenta</h2>
-      <p className="mt-0.5 text-xs text-slate-500">
-        Cambia tu contraseña cuando quieras. Al actualizarla, las sesiones abiertas en otros
-        dispositivos se cerrarán automáticamente.
-      </p>
+    <section className="surface-card p-5">
+      <div className="border-b border-border-subtle pb-3">
+        <h2 className="font-display text-base font-bold text-ink">Seguridad de tu cuenta</h2>
+        <p className="mt-0.5 text-xs text-ink-muted">
+          Al cambiar tu contraseña, las sesiones abiertas en otros dispositivos se cerrarán
+          automáticamente.
+        </p>
+      </div>
 
-      <form onSubmit={handleSubmit} className="mt-4 space-y-3.5">
-        {mensaje && (
-          <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
-            {mensaje}
-          </div>
-        )}
-
-        {error && (
-          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-            {error}
-          </div>
-        )}
+      <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+        {mensaje && <Alert tone="success">{mensaje}</Alert>}
+        {error && <Alert tone="danger">{error}</Alert>}
 
         <div>
-          <label htmlFor="passwordActual" className="block text-sm font-medium text-slate-700">
+          <FieldLabel htmlFor="passwordActual" required>
             Contraseña actual
-          </label>
-          <input
+          </FieldLabel>
+          <PasswordInput
             id="passwordActual"
-            type="password"
             required
             autoComplete="current-password"
             value={passwordActual}
             onChange={(e) => setPasswordActual(e.target.value)}
             placeholder="••••••••"
-            className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 outline-none focus:border-emerald-500"
+            error={Boolean(erroresCampo.passwordActual)}
+            aria-describedby={erroresCampo.passwordActual ? 'err-passwordActual' : undefined}
+            className="mt-1.5"
           />
-          {erroresCampo.passwordActual && (
-            <p className="mt-1 text-xs text-red-600">{erroresCampo.passwordActual}</p>
-          )}
+          <FieldError id="err-passwordActual">{erroresCampo.passwordActual}</FieldError>
         </div>
 
-        <div className="grid gap-3.5 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label htmlFor="passwordNueva" className="block text-sm font-medium text-slate-700">
+            <FieldLabel htmlFor="passwordNueva" required>
               Nueva contraseña
-            </label>
-            <input
+            </FieldLabel>
+            <PasswordInput
               id="passwordNueva"
-              type="password"
               required
               minLength={8}
               autoComplete="new-password"
               value={passwordNueva}
               onChange={(e) => setPasswordNueva(e.target.value)}
               placeholder="Mínimo 8 caracteres"
-              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 outline-none focus:border-emerald-500"
+              error={Boolean(erroresCampo.passwordNueva)}
+              aria-describedby={erroresCampo.passwordNueva ? 'err-passwordNueva' : undefined}
+              className="mt-1.5"
             />
-            {erroresCampo.passwordNueva && (
-              <p className="mt-1 text-xs text-red-600">{erroresCampo.passwordNueva}</p>
-            )}
+            <FieldError id="err-passwordNueva">{erroresCampo.passwordNueva}</FieldError>
           </div>
 
           <div>
-            <label htmlFor="confirmarPasswordNueva" className="block text-sm font-medium text-slate-700">
+            <FieldLabel htmlFor="confirmarPasswordNueva" required>
               Repite la nueva contraseña
-            </label>
-            <input
+            </FieldLabel>
+            <PasswordInput
               id="confirmarPasswordNueva"
-              type="password"
               required
               minLength={8}
               autoComplete="new-password"
               value={confirmar}
               onChange={(e) => setConfirmar(e.target.value)}
-              placeholder="Repite la contraseña"
-              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 outline-none focus:border-emerald-500"
+              placeholder="Repite tu contraseña"
+              className="mt-1.5"
             />
           </div>
         </div>
 
-        <button
-          type="submit"
-          disabled={guardando}
-          className="w-full rounded-xl border border-slate-300 bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60 sm:w-auto"
-        >
-          {guardando ? 'Actualizando...' : 'Actualizar contraseña'}
-        </button>
+        <div className="pt-1">
+          <Button
+            type="submit"
+            variant="ink"
+            size="lg"
+            disabled={guardando}
+            className="w-full sm:w-auto"
+          >
+            {guardando ? 'Actualizando...' : 'Actualizar contraseña'}
+          </Button>
+        </div>
       </form>
     </section>
   );

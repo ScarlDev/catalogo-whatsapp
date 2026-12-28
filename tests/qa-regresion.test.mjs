@@ -179,6 +179,39 @@ test('Suite E2E contra servidor local (seguridad, multi-tenant, concurrencia, 40
   assert.equal(landing.status, 200);
   assert.match(landing.text, /\/terminos/);
   assert.match(landing.text, /\/privacidad/);
+  assert.match(landing.text, /Resto de Latinoamérica/);
+
+  await t.test('Landing publica Open Graph, favicon, robots, sitemap y headers base', async () => {
+    const ogImage = landing.text.match(/property="og:image" content="([^"]+)"/)?.[1];
+    assert.ok(ogImage, 'La landing debe publicar og:image');
+    const ogUrl = new URL(ogImage);
+    const image = await fetch(new URL(ogUrl.pathname + ogUrl.search, BASE));
+    assert.equal(image.status, 200);
+    assert.equal(image.headers.get('content-type'), 'image/png');
+    assert.deepEqual(Buffer.from(await image.arrayBuffer()).subarray(0, 8), makePng().subarray(0, 8));
+    assert.equal((await req('/icon.svg')).status, 200);
+    assert.equal((await req('/favicon.ico')).status, 200);
+
+    const robots = await req('/robots.txt');
+    assert.equal(robots.status, 200);
+    assert.match(robots.text, /^Allow: \/$/m);
+    assert.match(robots.text, /^Sitemap: https?:\/\/.+\/sitemap\.xml$/m);
+    for (const privado of ['/panel', '/admin', '/api']) {
+      assert.ok(robots.text.split(/\r?\n/).includes(`Disallow: ${privado}`));
+    }
+
+    const sitemap = await req('/sitemap.xml');
+    assert.equal(sitemap.status, 200);
+    const rutas = Array.from(sitemap.text.matchAll(/<loc>([^<]+)<\/loc>/g), ([, url]) => new URL(url).pathname);
+    assert.deepEqual(new Set(rutas), new Set(['/', '/terminos', '/privacidad', '/tienda/el-buen-sabor']));
+
+    for (const respuesta of [landing, health, robots, sitemap]) {
+      assert.equal(respuesta.headers.get('x-content-type-options'), 'nosniff');
+      assert.equal(respuesta.headers.get('x-frame-options'), 'SAMEORIGIN');
+      assert.equal(respuesta.headers.get('referrer-policy'), 'strict-origin-when-cross-origin');
+      assert.equal(respuesta.headers.get('permissions-policy'), 'camera=(), microphone=(), geolocation=()');
+    }
+  });
 
   assert.equal((await req('/terminos')).status, 200);
   assert.equal((await req('/privacidad')).status, 200);
@@ -351,6 +384,34 @@ test('Suite E2E contra servidor local (seguridad, multi-tenant, concurrencia, 40
   });
   assert.equal(prodA.status, 201);
 
+  await t.test('Crear y editar rechazan precio cero y aceptan un céntimo', async () => {
+    const crear = await req('/api/privado/productos', {
+      method: 'POST',
+      cookie: cookieA,
+      body: { nombre: 'Precio cero', precio: 0 },
+    });
+    assert.equal(crear.status, 400);
+    assert.match(crear.json.errores.precio, /precio mayor a 0/);
+
+    const productoUrl = `/api/privado/productos/${prodA.json.producto.id}`;
+    const editar = await req(productoUrl, {
+      method: 'PATCH',
+      cookie: cookieA,
+      body: { precio: '0.00' },
+    });
+    assert.equal(editar.status, 400);
+    assert.match(editar.json.errores.precio, /precio mayor a 0/);
+    assert.equal((await req(productoUrl, { cookie: cookieA })).json.producto.precio, '20.00');
+
+    const minimo = await req('/api/privado/productos', {
+      method: 'POST',
+      cookie: cookieA,
+      body: { nombre: 'Precio mínimo', precio: '0,01' },
+    });
+    assert.equal(minimo.status, 201);
+    assert.equal(minimo.json.producto.precio, '0.01');
+  });
+
   assert.equal((await req(`/api/privado/productos/${prodA.json.producto.id}`, { cookie: cookieB })).status, 404);
   assert.equal((await req('/api/admin/negocios', { cookie: cookieB })).status, 403);
 
@@ -485,6 +546,23 @@ test('Suite E2E contra servidor local (seguridad, multi-tenant, concurrencia, 40
   assert.equal(adminLogin.status, 200);
   const adminCookie = extractCookie(adminLogin.setCookie);
 
+  await t.test('Login y registro redirigen según la sesión válida', async () => {
+    for (const ruta of ['/login', '/registro']) {
+      assert.equal((await req(ruta)).status, 200);
+      assert.equal((await req(ruta, { cookie: cookieANew })).status, 200, 'La sesión revocada no debe redirigir');
+      for (const [cookie, destino] of [[cookieAChanged, '/panel'], [adminCookie, '/admin']]) {
+        const respuesta = await req(ruta, { cookie });
+        assert.equal(respuesta.status, 307);
+        assert.equal(new URL(respuesta.headers.get('location'), BASE).pathname, destino);
+      }
+    }
+
+    const homeDueno = await req('/', { cookie: cookieAChanged });
+    const homeAdmin = await req('/', { cookie: adminCookie });
+    assert.match(homeDueno.text, /Ir a mi panel/);
+    assert.match(homeAdmin.text, /Panel Admin/);
+  });
+
   const pauseRes = await req(`/api/admin/negocios/${regA.json.negocio.id}`, {
     method: 'PATCH',
     cookie: adminCookie,
@@ -560,4 +638,74 @@ test('Suite E2E contra servidor local (seguridad, multi-tenant, concurrencia, 40
     spoofStatuses.push(r.status);
   }
   assert.equal(spoofStatuses.includes(429), true, 'Falsificar X-Forwarded-For no debe evadir el rate limit');
+
+  await t.test('Solo superadmin con confirmación elimina un negocio y sus imágenes', async () => {
+    const id = regA.json.negocio.id;
+    const borrar = `/api/admin/negocios/${id}`;
+    const body = { slug: slugA };
+    assert.equal((await req(borrar, { method: 'DELETE', body })).status, 401);
+    assert.equal((await req(borrar, { method: 'DELETE', cookie: cookieAChanged, body })).status, 403);
+    assert.equal((await req(borrar, { method: 'DELETE', cookie: adminCookie, body: { slug: slugB } })).status, 400);
+
+    const demo = await prisma.negocio.findUniqueOrThrow({ where: { slug: 'el-buen-sabor' } });
+    const protegerDemo = await req(`/api/admin/negocios/${demo.id}`, {
+      method: 'DELETE',
+      cookie: adminCookie,
+    });
+    assert.equal(protegerDemo.status, 400);
+    assert.match(protegerDemo.json.error, /el-buen-sabor/);
+    assert.equal((await req('/tienda/el-buen-sabor')).status, 200);
+
+    const imagenes = [];
+    for (const tipo of ['productos', 'logos']) {
+      const imagen = new FormData();
+      imagen.append('file', new Blob([makePng()], { type: 'image/png' }), 'borrado.png');
+      imagen.append('tipo', tipo);
+      const subida = await req('/api/privado/upload', { method: 'POST', cookie: cookieAChanged, rawBody: imagen });
+      assert.equal(subida.status, 201);
+      assert.equal((await req(subida.json.url)).status, 200);
+      imagenes.push(subida.json);
+    }
+    const [foto, logo] = imagenes;
+    const actualizarFoto = await req(`/api/privado/productos/${prodA.json.producto.id}`, {
+      method: 'PATCH',
+      cookie: cookieAChanged,
+      body: { fotoUrl: foto.url, fotoPublicId: foto.publicId },
+    });
+    assert.equal(actualizarFoto.status, 200);
+    const actualizarLogo = await req('/api/privado/negocio', {
+      method: 'PATCH',
+      cookie: cookieAChanged,
+      body: { logoUrl: logo.url, logoPublicId: logo.publicId },
+    });
+    assert.equal(actualizarLogo.status, 200);
+
+    const antes = await req('/api/admin/negocios', { cookie: adminCookie });
+    const borrado = await req(borrar, { method: 'DELETE', cookie: adminCookie, body });
+    assert.equal(borrado.status, 200);
+    assert.deepEqual(borrado.json.metricas, {
+      ...antes.json.metricas,
+      total: antes.json.metricas.total - 1,
+      activos: antes.json.metricas.activos - 1,
+    });
+    assert.equal(await prisma.negocio.findUnique({ where: { id } }), null);
+    for (const modelo of [prisma.usuario, prisma.categoria, prisma.producto, prisma.pedido]) {
+      assert.equal(await modelo.count({ where: { negocioId: id } }), 0);
+    }
+    assert.equal((await req('/api/auth/me', { cookie: cookieAChanged })).status, 401);
+    assert.equal((await req(`/tienda/${slugA}`)).status, 404);
+    assert.equal((await req(`/tienda/${slugB}`)).status, 200);
+    assert.equal((await req(borrar, { method: 'DELETE', cookie: adminCookie, body })).status, 404);
+
+    for (const { url } of imagenes) {
+      // La limpieza best-effort ocurre tras responder al panel.
+      let respuesta = await req(url);
+      const limite = Date.now() + 3000;
+      while (respuesta.status === 200 && Date.now() < limite) {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        respuesta = await req(url);
+      }
+      assert.equal(respuesta.status, 404);
+    }
+  });
 });

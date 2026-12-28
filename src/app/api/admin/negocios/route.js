@@ -1,25 +1,15 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireSuperadminSession } from '@/lib/auth';
-import { INCLUDE_NEGOCIO_ADMIN, serializarNegocioAdmin } from '@/lib/admin';
+import {
+  INCLUDE_NEGOCIO_ADMIN,
+  obtenerMetricasNegocios,
+  serializarNegocioAdmin,
+  whereActivo,
+  wherePrueba,
+} from '@/lib/admin';
 
 export const dynamic = 'force-dynamic';
-
-function whereActivo(ahora) {
-  return {
-    activo: true,
-    plan: 'activo',
-    suscripcionTerminaEn: { gt: ahora },
-  };
-}
-
-function wherePrueba(ahora) {
-  return {
-    activo: true,
-    plan: 'prueba',
-    pruebaTerminaEn: { gt: ahora },
-  };
-}
 
 export async function GET(request) {
   const { error } = await requireSuperadminSession();
@@ -71,7 +61,7 @@ export async function GET(request) {
 
   const where = condiciones.length > 0 ? { AND: condiciones } : {};
 
-  const [filas, total, activos, prueba] = await Promise.all([
+  const [filas, metricas] = await Promise.all([
     prisma.negocio.findMany({
       where,
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -79,9 +69,7 @@ export async function GET(request) {
       skip,
       include: INCLUDE_NEGOCIO_ADMIN,
     }),
-    prisma.negocio.count(),
-    prisma.negocio.count({ where: whereActivo(ahora) }),
-    prisma.negocio.count({ where: wherePrueba(ahora) }),
+    obtenerMetricasNegocios(prisma, ahora),
   ]);
 
   const hasMore = filas.length > take;
@@ -89,12 +77,7 @@ export async function GET(request) {
 
   return NextResponse.json({
     negocios: pagina.map(serializarNegocioAdmin),
-    metricas: {
-      total,
-      activos,
-      prueba,
-      vencidos: Math.max(0, total - activos - prueba),
-    },
+    metricas,
     hasMore,
     nextSkip: hasMore ? skip + pagina.length : null,
   });

@@ -2,13 +2,16 @@
 
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
+import { copiarTextoSeguro } from '@/lib/clipboard';
+import { Button, ButtonLink } from '@/components/ui/Button';
+import { IconCheck, IconCopy, IconDownload, IconQr, IconWhatsApp } from '@/components/ui/Icons';
 
 export default function CompartirTiendaCard({ nombreNegocio, slug, appUrl = '' }) {
   const baseInicial = appUrl ? appUrl.replace(/\/+$/, '') : '';
   const [urlPublica, setUrlPublica] = useState(
     baseInicial ? `${baseInicial}/tienda/${slug}` : `/tienda/${slug}`
   );
-  const [copiado, setCopiado] = useState(false);
+  const [estadoCopia, setEstadoCopia] = useState(''); // '', 'ok', 'error'
   const [mostrarQr, setMostrarQr] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState('');
 
@@ -23,20 +26,16 @@ export default function CompartirTiendaCard({ nombreNegocio, slug, appUrl = '' }
     QRCode.toDataURL(urlPublica, {
       width: 512,
       margin: 2,
-      color: { dark: '#0f172a', light: '#ffffff' },
+      color: { dark: '#1C1917', light: '#FFFFFF' },
     })
       .then(setQrDataUrl)
       .catch(() => {});
   }, [mostrarQr, urlPublica]);
 
   async function copiarLink() {
-    try {
-      await navigator.clipboard.writeText(urlPublica);
-      setCopiado(true);
-      setTimeout(() => setCopiado(false), 2000);
-    } catch {
-      // Fallback silencioso
-    }
+    const ok = await copiarTextoSeguro(urlPublica);
+    setEstadoCopia(ok ? 'ok' : 'error');
+    setTimeout(() => setEstadoCopia(''), 2500);
   }
 
   const textoCompartir = encodeURIComponent(
@@ -44,70 +43,113 @@ export default function CompartirTiendaCard({ nombreNegocio, slug, appUrl = '' }
   );
   const whatsappShareUrl = `https://wa.me/?text=${textoCompartir}`;
 
+  const rutaTienda = `/tienda/${slug}`;
+  const origenPublico = urlPublica.endsWith(rutaTienda)
+    ? urlPublica.slice(0, urlPublica.length - rutaTienda.length)
+    : '';
+
   return (
-    <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 className="text-base font-bold text-slate-900">Comparte tu catálogo</h2>
-          <p className="text-xs text-slate-500">
-            Pega este link en tu WhatsApp, Instagram, TikTok o Facebook.
-          </p>
-        </div>
+    <section className="surface-card p-5">
+      <div>
+        <h2 className="font-display text-base font-bold text-ink">Comparte tu catálogo</h2>
+        <p className="mt-0.5 text-xs text-ink-muted">
+          Pega tu enlace en WhatsApp, Instagram, TikTok o imprime el código QR para tu mostrador.
+        </p>
       </div>
 
-      <div className="mt-3 flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5">
-        <span className="min-w-0 flex-1 truncate font-mono text-xs text-slate-800 sm:text-sm">
-          {urlPublica}
-        </span>
-        <button
-          type="button"
-          onClick={copiarLink}
-          className="shrink-0 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+      <div className="mt-3.5 flex items-center gap-2 rounded-[10px] border border-border-subtle bg-canvas px-3 py-1.5">
+        <span
+          title={urlPublica}
+          className="min-w-0 flex-1 truncate font-mono text-xs text-ink sm:text-sm"
         >
-          {copiado ? '¡Copiado!' : 'Copiar'}
-        </button>
+          {origenPublico && (
+            <span className="hidden text-ink-muted sm:inline">{origenPublico}</span>
+          )}
+          <strong className="font-semibold text-ink">{rutaTienda}</strong>
+        </span>
+        <Button
+          type="button"
+          variant="ink"
+          size="sm"
+          onClick={copiarLink}
+          className="shrink-0"
+        >
+          {estadoCopia === 'ok' ? (
+            <>
+              <IconCheck className="h-3.5 w-3.5" />
+              <span>Copiado</span>
+            </>
+          ) : (
+            <>
+              <IconCopy className="h-3.5 w-3.5" />
+              <span>Copiar</span>
+            </>
+          )}
+        </Button>
       </div>
 
-      <div className="mt-3 flex flex-wrap gap-2">
-        <a
+      <p className="sr-only" aria-live="polite">
+        {estadoCopia === 'ok'
+          ? 'Enlace de la tienda copiado al portapapeles.'
+          : estadoCopia === 'error'
+            ? 'No se pudo copiar automáticamente; selecciona el enlace manualmente.'
+            : ''}
+      </p>
+
+      <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <ButtonLink
           href={whatsappShareUrl}
+          external
           target="_blank"
           rel="noreferrer"
-          className="inline-flex flex-1 items-center justify-center rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"
+          variant="whatsapp"
+          size="md"
+          fullWidth
         >
-          Compartir por WhatsApp
-        </a>
-        <button
+          <IconWhatsApp className="h-4 w-4 shrink-0" />
+          <span>Compartir por WhatsApp</span>
+        </ButtonLink>
+        <Button
           type="button"
+          variant="secondary"
+          size="md"
+          fullWidth
           onClick={() => setMostrarQr((v) => !v)}
-          className="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+          aria-expanded={mostrarQr}
         >
-          {mostrarQr ? 'Ocultar QR' : 'Ver código QR'}
-        </button>
+          <IconQr className="h-4 w-4 shrink-0" />
+          <span>{mostrarQr ? 'Ocultar código QR' : 'Ver código QR'}</span>
+        </Button>
       </div>
 
       {mostrarQr && (
-        <div className="mt-4 flex flex-col items-center rounded-xl border border-slate-200 bg-slate-50 p-4 text-center">
+        <div className="mt-4 flex flex-col items-center border-t border-border-subtle pt-5 text-center">
           {qrDataUrl ? (
             <>
               <img
                 src={qrDataUrl}
-                alt={`QR del catálogo ${nombreNegocio}`}
-                className="h-48 w-48 rounded-lg bg-white p-2 shadow-sm"
+                alt={`Código QR del catálogo ${nombreNegocio}`}
+                width={192}
+                height={192}
+                className="h-48 w-48 rounded-[12px] border border-border-subtle bg-surface p-2.5 shadow-xs"
               />
-              <p className="mt-2 text-xs text-slate-600">
-                Imprímelo y ponlo en tu mostrador para que escaneen tu catálogo.
+              <p className="mt-2.5 max-w-xs text-xs leading-relaxed text-ink-secondary">
+                Imprímelo y colócalo en tu mostrador o empaques para que escaneen tu catálogo.
               </p>
-              <a
+              <ButtonLink
                 href={qrDataUrl}
+                external
                 download={`qr-${slug}.png`}
-                className="mt-3 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+                variant="ink"
+                size="sm"
+                className="mt-3"
               >
-                Descargar QR (PNG)
-              </a>
+                <IconDownload className="h-4 w-4" />
+                <span>Descargar QR (PNG)</span>
+              </ButtonLink>
             </>
           ) : (
-            <p className="text-xs text-slate-500">Generando código QR...</p>
+            <p className="text-xs text-ink-muted">Generando código QR...</p>
           )}
         </div>
       )}

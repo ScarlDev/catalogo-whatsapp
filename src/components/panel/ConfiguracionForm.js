@@ -5,6 +5,16 @@ import { useRouter } from 'next/navigation';
 import ImageUploader from '@/components/panel/ImageUploader';
 import { MONEDAS_SOPORTADAS } from '@/lib/validators';
 import { construirUrlWhatsapp } from '@/lib/whatsapp';
+import Alert from '@/components/ui/Alert';
+import { Button } from '@/components/ui/Button';
+import {
+  FieldError,
+  FieldLabel,
+  Input,
+  Select,
+  Textarea,
+} from '@/components/ui/FormField';
+import { IconExternalLink } from '@/components/ui/Icons';
 
 export default function ConfiguracionForm({ negocioInicial }) {
   const router = useRouter();
@@ -121,20 +131,18 @@ export default function ConfiguracionForm({ negocioInicial }) {
   );
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5">
-      {mensaje && (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
-          {mensaje}
-        </div>
-      )}
+    <form onSubmit={handleSubmit} className="space-y-4">
+      {mensaje && <Alert tone="success">{mensaje}</Alert>}
+      {error && <Alert tone="danger">{error}</Alert>}
 
-      {error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
+      <section className="surface-card space-y-4 p-5">
+        <div className="border-b border-border-subtle pb-3">
+          <h2 className="font-display text-base font-bold text-ink">Datos públicos del catálogo</h2>
+          <p className="mt-0.5 text-xs text-ink-muted">
+            Esta información se muestra a tus compradores al abrir tu enlace.
+          </p>
         </div>
-      )}
 
-      <div className="space-y-4 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
         <ImageUploader
           valueUrl={logoUrl}
           onChange={({ url, publicId }) => {
@@ -147,138 +155,165 @@ export default function ConfiguracionForm({ negocioInicial }) {
         />
 
         <div>
-          <label htmlFor="nombre" className="block text-sm font-medium text-slate-700">
+          <FieldLabel htmlFor="nombre" required>
             Nombre del negocio
-          </label>
-          <input
+          </FieldLabel>
+          <Input
             id="nombre"
             type="text"
             required
             value={nombre}
-            onChange={(e) => setNombre(e.target.value)}
-            className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 outline-none focus:border-emerald-500"
+            onChange={(e) => {
+              setNombre(e.target.value);
+              if (erroresCampo.nombre) {
+                setErroresCampo((prev) => ({ ...prev, nombre: undefined }));
+              }
+            }}
+            error={Boolean(erroresCampo.nombre)}
+            aria-describedby={erroresCampo.nombre ? 'err-nombre' : undefined}
+            className="mt-1.5"
           />
-          {erroresCampo.nombre && (
-            <p className="mt-1 text-xs text-red-600">{erroresCampo.nombre}</p>
-          )}
+          <FieldError id="err-nombre">{erroresCampo.nombre}</FieldError>
         </div>
 
         <div>
-          <label htmlFor="slug" className="block text-sm font-medium text-slate-700">
+          <FieldLabel htmlFor="slug" required>
             Link de tu catálogo
-          </label>
-          <div className="mt-1 flex items-center rounded-xl border border-slate-300 bg-slate-50 focus-within:border-emerald-500">
-            <span className="select-none pl-3 text-sm text-slate-500">/tienda/</span>
+          </FieldLabel>
+          <div
+            className={`mt-1.5 flex min-h-11 items-center overflow-hidden rounded-[10px] border bg-surface-subtle transition-colors focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/20 ${
+              erroresCampo.slug || estadoSlug.error ? 'border-danger-cta' : 'border-border-control'
+            }`}
+          >
+            <span className="select-none border-r border-border-subtle pl-3.5 pr-2.5 py-2.5 font-mono text-sm text-ink-muted">
+              /tienda/
+            </span>
             <input
               id="slug"
               type="text"
               required
               value={slug}
-              onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}
-              className="w-full rounded-r-xl bg-white px-2 py-2.5 text-base text-slate-900 outline-none"
+              onChange={(e) => {
+                setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''));
+                if (erroresCampo.slug) {
+                  setErroresCampo((prev) => ({ ...prev, slug: undefined }));
+                }
+              }}
+              aria-invalid={erroresCampo.slug || estadoSlug.error ? 'true' : undefined}
+              className="min-h-11 w-full bg-surface px-3 py-2.5 font-mono text-base text-ink focus:outline-none"
             />
           </div>
-          {erroresCampo.slug ? (
-            <p className="mt-1 text-xs text-red-600">{erroresCampo.slug}</p>
-          ) : slugCambio && estadoSlug.revisando ? (
-            <p className="mt-1 text-xs text-slate-500">Verificando disponibilidad...</p>
-          ) : slugCambio && estadoSlug.disponible === true ? (
-            <p className="mt-1 text-xs text-emerald-700">Disponible: /tienda/{slug}</p>
-          ) : slugCambio && estadoSlug.error ? (
-            <p className="mt-1 text-xs text-red-600">{estadoSlug.error}</p>
-          ) : null}
+          <div aria-live="polite">
+            {erroresCampo.slug ? (
+              <FieldError>{erroresCampo.slug}</FieldError>
+            ) : slugCambio && estadoSlug.revisando ? (
+              <p className="mt-1.5 text-xs text-ink-muted">Verificando disponibilidad...</p>
+            ) : slugCambio && estadoSlug.disponible === true ? (
+              <p className="mt-1.5 text-xs font-semibold text-success-ink">
+                Disponible: /tienda/{slug}
+              </p>
+            ) : slugCambio && estadoSlug.error ? (
+              <FieldError>{estadoSlug.error}</FieldError>
+            ) : null}
+          </div>
           {slugCambio && (
-            <p className="mt-1.5 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
-              Atención: si cambias el link, los enlaces anteriores que compartiste dejarán de abrir
-              tu tienda.
-            </p>
+            <Alert tone="warning" className="mt-2 py-2 text-xs">
+              Si cambias el link, los enlaces o códigos QR anteriores que ya compartiste dejarán de
+              abrir tu tienda.
+            </Alert>
           )}
         </div>
 
         <div>
-          <div className="flex items-center justify-between">
-            <label htmlFor="whatsapp" className="block text-sm font-medium text-slate-700">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <FieldLabel htmlFor="whatsapp" required>
               WhatsApp para recibir pedidos
-            </label>
+            </FieldLabel>
             <a
               href={urlProbarWhatsapp}
               target="_blank"
               rel="noreferrer"
-              className="text-xs font-semibold text-emerald-700 hover:underline"
+              className="inline-flex min-h-9 items-center gap-1 whitespace-nowrap rounded-[8px] px-2 text-xs font-semibold text-brand-hover hover:bg-brand-soft"
             >
-              Probar mi WhatsApp ↗
+              <span>Probar WhatsApp</span>
+              <IconExternalLink className="h-3.5 w-3.5" />
             </a>
           </div>
-          <input
+          <Input
             id="whatsapp"
             type="tel"
             required
             value={whatsapp}
-            onChange={(e) => setWhatsapp(e.target.value)}
+            onChange={(e) => {
+              setWhatsapp(e.target.value);
+              if (erroresCampo.whatsapp) {
+                setErroresCampo((prev) => ({ ...prev, whatsapp: undefined }));
+              }
+            }}
             placeholder="51987654321"
-            className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 outline-none focus:border-emerald-500"
+            error={Boolean(erroresCampo.whatsapp)}
+            aria-describedby={erroresCampo.whatsapp ? 'err-whatsapp' : undefined}
+            className="mt-1"
           />
-          {erroresCampo.whatsapp && (
-            <p className="mt-1 text-xs text-red-600">{erroresCampo.whatsapp}</p>
-          )}
+          <FieldError id="err-whatsapp">{erroresCampo.whatsapp}</FieldError>
         </div>
 
         <div>
-          <label htmlFor="descripcionCorta" className="block text-sm font-medium text-slate-700">
-            Descripción corta (aparece al compartir el link)
-          </label>
-          <textarea
+          <FieldLabel htmlFor="descripcionCorta">
+            Descripción corta (aparece en tu tienda y al compartir)
+          </FieldLabel>
+          <Textarea
             id="descripcionCorta"
             rows={2}
             maxLength={180}
             value={descripcionCorta}
             onChange={(e) => setDescripcionCorta(e.target.value)}
             placeholder="Ej. Delivery rápido de pollos a la brasa y parrillas en Lima."
-            className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 outline-none focus:border-emerald-500"
+            className="mt-1.5"
           />
         </div>
 
         <div>
-          <label htmlFor="metodosPagoTexto" className="block text-sm font-medium text-slate-700">
-            Métodos de pago que aceptas
-          </label>
-          <input
+          <FieldLabel htmlFor="metodosPagoTexto">Métodos de pago que aceptas</FieldLabel>
+          <Input
             id="metodosPagoTexto"
             type="text"
             maxLength={120}
             value={metodosPagoTexto}
             onChange={(e) => setMetodosPagoTexto(e.target.value)}
             placeholder="Yape, Plin y efectivo"
-            className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 outline-none focus:border-emerald-500"
+            className="mt-1.5"
           />
         </div>
 
         <div>
-          <label htmlFor="moneda" className="block text-sm font-medium text-slate-700">
-            Moneda del catálogo
-          </label>
-          <select
+          <FieldLabel htmlFor="moneda">Moneda del catálogo</FieldLabel>
+          <Select
             id="moneda"
             value={moneda}
             onChange={(e) => handleMonedaChange(e.target.value)}
-            className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 outline-none focus:border-emerald-500"
+            className="mt-1.5"
           >
             {MONEDAS_SOPORTADAS.map((m) => (
               <option key={m.codigo} value={m.codigo}>
                 {m.nombre}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
-      </div>
 
-      <button
-        type="submit"
-        disabled={guardando}
-        className="w-full rounded-xl bg-emerald-600 px-5 py-3 text-base font-semibold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-60 sm:w-auto"
-      >
-        {guardando ? 'Guardando...' : 'Guardar configuración'}
-      </button>
+        <div className="pt-2">
+          <Button
+            type="submit"
+            variant="primary"
+            size="lg"
+            disabled={guardando}
+            className="w-full sm:w-auto"
+          >
+            {guardando ? 'Guardando...' : 'Guardar configuración'}
+          </Button>
+        </div>
+      </section>
     </form>
   );
 }

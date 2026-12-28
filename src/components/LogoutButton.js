@@ -2,8 +2,9 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { IconLogout } from '@/components/ui/Icons';
 
-export default function LogoutButton({ className = '' }) {
+export default function LogoutButton({ className = '', compact = false }) {
   const router = useRouter();
   const [cargando, setCargando] = useState(false);
 
@@ -23,12 +24,19 @@ export default function LogoutButton({ className = '' }) {
       type="button"
       onClick={handleLogout}
       disabled={cargando}
+      aria-label={compact ? 'Cerrar sesión' : undefined}
+      title="Cerrar sesión"
       className={
         className ||
-        'rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-60'
+        'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[10px] border border-border-control bg-surface px-3.5 py-2 text-sm font-semibold text-ink transition-colors hover:bg-surface-subtle disabled:opacity-50'
       }
     >
-      {cargando ? 'Saliendo...' : 'Cerrar sesión'}
+      <IconLogout className="h-4 w-4 shrink-0" />
+      {compact ? (
+        <span>{cargando ? '...' : 'Salir'}</span>
+      ) : (
+        <span>{cargando ? 'Saliendo...' : 'Cerrar sesión'}</span>
+      )}
     </button>
   );
 }

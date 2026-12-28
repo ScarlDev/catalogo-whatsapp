@@ -1,9 +1,10 @@
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireSuperadminSession } from '@/lib/auth';
 import { sumarDias } from '@/lib/plan';
 import { accionAdminNegocioSchema, formatearErroresZod } from '@/lib/validators';
-import { INCLUDE_NEGOCIO_ADMIN, serializarNegocioAdmin } from '@/lib/admin';
+import { INCLUDE_NEGOCIO_ADMIN, obtenerMetricasNegocios, serializarNegocioAdmin } from '@/lib/admin';
+import { eliminarImagen } from '@/lib/upload';
 
 export const dynamic = 'force-dynamic';
 
@@ -107,4 +108,67 @@ export async function PATCH(request, { params }) {
   return NextResponse.json({
     negocio: serializarNegocioAdmin(actualizado),
   });
+}
+
+export async function DELETE(request, { params }) {
+  const { error } = await requireSuperadminSession();
+  if (error) return error;
+
+  const { id } = await params;
+  const body = await request.json().catch(() => null);
+
+  try {
+    const resultado = await prisma.$transaction(async (tx) => {
+      const negocio = await tx.negocio.findUnique({
+        where: { id },
+        select: { slug: true, logoPublicId: true },
+      });
+
+      if (!negocio) {
+        return { error: 'Negocio no encontrado.', status: 404 };
+      }
+      if (body?.slug !== negocio.slug) {
+        return {
+          error: `Para eliminar este negocio, confirma su slug exacto: ${negocio.slug}.`,
+          status: 400,
+        };
+      }
+
+      const fotos = await tx.producto.findMany({
+        where: { negocioId: id, fotoPublicId: { not: null } },
+        select: { fotoPublicId: true },
+      });
+      await tx.negocio.delete({ where: { id } });
+      const metricas = await obtenerMetricasNegocios(tx, new Date());
+      return {
+        metricas,
+        imagenes: [...new Set([negocio.logoPublicId, ...fotos.map((foto) => foto.fotoPublicId)])]
+          .filter(Boolean),
+      };
+    }, { isolationLevel: 'Serializable' });
+
+    if (resultado.error) {
+      return NextResponse.json({ error: resultado.error }, { status: resultado.status });
+    }
+
+    // Limpiar solo después del commit, sin retrasar la actualización del panel.
+    if (resultado.imagenes.length) {
+      after(async () => {
+        const tamanoLote = 8;
+        for (let i = 0; i < resultado.imagenes.length; i += tamanoLote) {
+          const lote = resultado.imagenes.slice(i, i + tamanoLote);
+          await Promise.allSettled(lote.map((publicId) => eliminarImagen(publicId, id)));
+        }
+      });
+    }
+    return NextResponse.json({ metricas: resultado.metricas });
+  } catch (err) {
+    if (err.code === 'P2034') {
+      return NextResponse.json(
+        { error: 'El negocio cambió mientras se eliminaba. Inténtalo nuevamente.' },
+        { status: 409 }
+      );
+    }
+    throw err;
+  }
 }

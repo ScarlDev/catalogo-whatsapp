@@ -5,6 +5,8 @@ import { obtenerSesionActual } from '@/lib/auth';
 import { construirUrlWhatsapp } from '@/lib/whatsapp';
 import { getAppUrl } from '@/lib/env';
 import CompartirTiendaCard from '@/components/panel/CompartirTiendaCard';
+import { ButtonLink } from '@/components/ui/Button';
+import { IconCheck, IconExternalLink, IconPlus } from '@/components/ui/Icons';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,125 +29,186 @@ export default async function PanelHomePage() {
     negocio.pais
   );
 
-  return (
-    <div className="space-y-5">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">Hola, {usuario.nombre}</h1>
-        <p className="text-sm text-slate-600">
-          Aquí tienes un resumen rápido de <strong>{negocio.nombre}</strong>.
+  const yaTieneCatalogo = totalProductos > 0;
+
+  const bloquePrimerosPasos = (
+    <section className="surface-card overflow-hidden">
+      <div className="border-b border-border-subtle px-5 py-4">
+        <h2 className="font-display text-base font-bold text-ink">
+          {yaTieneCatalogo ? 'Lista rápida de tu tienda' : 'Primeros pasos para empezar a vender'}
+        </h2>
+        <p className="mt-0.5 text-xs text-ink-muted">
+          {yaTieneCatalogo
+            ? 'Verifica tu WhatsApp, suma productos o revisa cómo ven tu tienda.'
+            : 'En 3 pasos simples tu negocio ya puede recibir pedidos ordenados.'}
         </p>
       </div>
 
-      {/* Métricas rápidas */}
-      <section className="grid grid-cols-3 gap-3">
-        <Link
-          href="/panel/productos"
-          className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200 transition hover:ring-emerald-300"
-        >
-          <p className="text-xs font-medium text-slate-500">Productos activos</p>
-          <p className="mt-1 text-2xl font-bold text-slate-900">{productosActivos}</p>
-        </Link>
-        <Link
-          href="/panel/pedidos"
-          className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200 transition hover:ring-emerald-300"
-        >
-          <p className="text-xs font-medium text-slate-500">Pedidos nuevos</p>
-          <p className="mt-1 text-2xl font-bold text-emerald-700">{pedidosNuevos}</p>
-        </Link>
-        <Link
-          href="/panel/pedidos"
-          className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200 transition hover:ring-emerald-300"
-        >
-          <p className="text-xs font-medium text-slate-500">Total pedidos</p>
-          <p className="mt-1 text-2xl font-bold text-slate-900">{totalPedidos}</p>
-        </Link>
+      <ol className="divide-y divide-border-subtle">
+        <li className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-surface-subtle text-xs font-bold text-ink">
+              1
+            </span>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-ink">Verifica tu WhatsApp</p>
+              <p className="truncate font-mono text-xs text-ink-muted">+{negocio.whatsapp}</p>
+            </div>
+          </div>
+          <ButtonLink
+            href={urlProbarWhatsapp}
+            external
+            target="_blank"
+            rel="noreferrer"
+            variant="secondary"
+            size="sm"
+          >
+            <span>Probar</span>
+            <IconExternalLink className="h-3.5 w-3.5" />
+          </ButtonLink>
+        </li>
+
+        <li className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <span
+              className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                yaTieneCatalogo
+                  ? 'bg-success-bg text-success-ink'
+                  : 'bg-brand-soft text-brand-hover'
+              }`}
+            >
+              {yaTieneCatalogo ? <IconCheck className="h-4 w-4" /> : '2'}
+            </span>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-ink">
+                {yaTieneCatalogo
+                  ? `Tienes ${totalProductos} ${totalProductos === 1 ? 'producto cargado' : 'productos cargados'}`
+                  : 'Sube tu primer producto'}
+              </p>
+              <p className="text-xs text-ink-muted">Foto, nombre y precio desde tu celular.</p>
+            </div>
+          </div>
+          <ButtonLink
+            href="/panel/productos/nuevo"
+            variant={yaTieneCatalogo ? 'secondary' : 'primary'}
+            size="sm"
+          >
+            <IconPlus className="h-4 w-4" />
+            <span>Agregar</span>
+          </ButtonLink>
+        </li>
+
+        <li className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-surface-subtle text-xs font-bold text-ink">
+              3
+            </span>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-ink">Comparte tu enlace o código QR</p>
+              <p className="text-xs text-ink-muted">
+                Pégalo en Instagram, TikTok, Facebook o tu estado de WhatsApp.
+              </p>
+            </div>
+          </div>
+          <ButtonLink
+            href={`/tienda/${negocio.slug}`}
+            target="_blank"
+            variant="secondary"
+            size="sm"
+          >
+            <span>Ver tienda</span>
+            <IconExternalLink className="h-3.5 w-3.5" />
+          </ButtonLink>
+        </li>
+      </ol>
+    </section>
+  );
+
+  return (
+    <div className="space-y-5">
+      {/* Encabezado y acción rápida principal */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="font-display text-2xl font-bold tracking-tight text-ink">
+            Hola, {usuario.nombre}
+          </h1>
+          <p className="mt-0.5 text-sm text-ink-secondary">
+            Resumen diario de <strong className="font-semibold text-ink">{negocio.nombre}</strong>.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <ButtonLink href="/panel/productos/nuevo" variant="primary" size="md" className="flex-1 sm:flex-initial">
+            <IconPlus className="h-4 w-4" />
+            <span>Nuevo producto</span>
+          </ButtonLink>
+          {pedidosNuevos > 0 && (
+            <ButtonLink href="/panel/pedidos" variant="secondary" size="md">
+              <span className="tabular-nums">Pedidos ({pedidosNuevos})</span>
+            </ButtonLink>
+          )}
+        </div>
+      </div>
+
+      {/* Resumen operativo compacto sin tarjetas apretadas */}
+      <section aria-label="Resumen de tu negocio" className="surface-card overflow-hidden">
+        <div className="grid grid-cols-3 divide-x divide-border-subtle">
+          <Link
+            href="/panel/productos"
+            className="flex flex-col justify-between px-3.5 py-4 transition-colors hover:bg-surface-subtle sm:px-5"
+          >
+            <p className="text-xs font-medium leading-snug text-ink-muted">Productos activos</p>
+            <p className="tabular-nums font-display mt-2 text-2xl font-bold text-ink sm:text-3xl">
+              {productosActivos}
+            </p>
+          </Link>
+
+          <Link
+            href="/panel/pedidos"
+            className="flex flex-col justify-between px-3.5 py-4 transition-colors hover:bg-surface-subtle sm:px-5"
+          >
+            <p className="text-xs font-medium leading-snug text-ink-muted">Pedidos nuevos</p>
+            <p
+              className={`tabular-nums font-display mt-2 text-2xl font-bold sm:text-3xl ${
+                pedidosNuevos > 0 ? 'text-brand' : 'text-ink'
+              }`}
+            >
+              {pedidosNuevos}
+            </p>
+          </Link>
+
+          <Link
+            href="/panel/pedidos"
+            className="flex flex-col justify-between px-3.5 py-4 transition-colors hover:bg-surface-subtle sm:px-5"
+          >
+            <p className="text-xs font-medium leading-snug text-ink-muted">Total pedidos</p>
+            <p className="tabular-nums font-display mt-2 text-2xl font-bold text-ink sm:text-3xl">
+              {totalPedidos}
+            </p>
+          </Link>
+        </div>
       </section>
 
-      {/* Checklist de 3 pasos para arrancar en < 10 minutos */}
-      <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
-        <h2 className="text-base font-bold text-slate-900">Primeros pasos</h2>
-        <p className="text-xs text-slate-500">
-          En 3 pasos simples tu negocio ya puede recibir pedidos ordenados.
-        </p>
-
-        <ol className="mt-4 space-y-3">
-          <li className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 p-3">
-            <div className="flex items-center gap-3">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-xs font-bold text-emerald-800">
-                1
-              </span>
-              <div>
-                <p className="text-sm font-semibold text-slate-900">Verifica tu WhatsApp</p>
-                <p className="text-xs text-slate-500">Actual: +{negocio.whatsapp}</p>
-              </div>
-            </div>
-            <a
-              href={urlProbarWhatsapp}
-              target="_blank"
-              rel="noreferrer"
-              className="shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-            >
-              Probar ↗
-            </a>
-          </li>
-
-          <li className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 p-3">
-            <div className="flex items-center gap-3">
-              <span
-                className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
-                  totalProductos > 0
-                    ? 'bg-emerald-600 text-white'
-                    : 'bg-emerald-100 text-emerald-800'
-                }`}
-              >
-                {totalProductos > 0 ? '✓' : '2'}
-              </span>
-              <div>
-                <p className="text-sm font-semibold text-slate-900">
-                  {totalProductos > 0
-                    ? `Ya tienes ${totalProductos} productos cargados`
-                    : 'Sube tu primer producto'}
-                </p>
-                <p className="text-xs text-slate-500">Foto, nombre y precio desde tu celular.</p>
-              </div>
-            </div>
-            <Link
-              href="/panel/productos/nuevo"
-              className="shrink-0 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
-            >
-              + Agregar
-            </Link>
-          </li>
-
-          <li className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 p-3">
-            <div className="flex items-center gap-3">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-xs font-bold text-emerald-800">
-                3
-              </span>
-              <div>
-                <p className="text-sm font-semibold text-slate-900">Comparte tu enlace o QR</p>
-                <p className="text-xs text-slate-500">
-                  Pégalo en tu perfil de Instagram, TikTok o estado de WhatsApp.
-                </p>
-              </div>
-            </div>
-            <Link
-              href={`/tienda/${negocio.slug}`}
-              target="_blank"
-              className="shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-            >
-              Ver tienda
-            </Link>
-          </li>
-        </ol>
-      </section>
-
-      {/* Compartir link + QR descargable */}
-      <CompartirTiendaCard
-        nombreNegocio={negocio.nombre}
-        slug={negocio.slug}
-        appUrl={getAppUrl()}
-      />
+      {/* Si ya tiene productos, priorizamos compartir tienda/QR primero; si recién inicia, primeros pasos arriba */}
+      {yaTieneCatalogo ? (
+        <>
+          <CompartirTiendaCard
+            nombreNegocio={negocio.nombre}
+            slug={negocio.slug}
+            appUrl={getAppUrl()}
+          />
+          {bloquePrimerosPasos}
+        </>
+      ) : (
+        <>
+          {bloquePrimerosPasos}
+          <CompartirTiendaCard
+            nombreNegocio={negocio.nombre}
+            slug={negocio.slug}
+            appUrl={getAppUrl()}
+          />
+        </>
+      )}
     </div>
   );
 }

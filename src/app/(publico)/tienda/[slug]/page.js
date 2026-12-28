@@ -4,6 +4,9 @@ import prisma from '@/lib/prisma';
 import { estaVigente } from '@/lib/plan';
 import { getAppUrl } from '@/lib/env';
 import CatalogoTienda from '@/components/tienda/CatalogoTienda';
+import BrandMark from '@/components/ui/BrandMark';
+import Badge from '@/components/ui/Badge';
+import { ButtonLink } from '@/components/ui/Button';
 
 export const dynamic = 'force-dynamic';
 
@@ -116,20 +119,37 @@ export default async function TiendaPublicaPage({ params }) {
 
   if (!estaVigente(negocio)) {
     return (
-      <main className="mx-auto flex min-h-screen max-w-md flex-col items-center justify-center px-6 text-center">
-        <div className="rounded-2xl bg-white p-8 shadow-sm ring-1 ring-slate-200">
-          <h1 className="text-2xl font-bold text-slate-900">{negocio.nombre}</h1>
-          <p className="mt-2 text-sm text-slate-600">
-            Este catálogo está temporalmente pausado y no está recibiendo pedidos en este momento.
-          </p>
-          <p className="mt-5 text-xs text-slate-400">
-            ¿Eres el dueño de esta tienda?{' '}
-            <Link href="/login" className="font-semibold text-emerald-700 hover:underline">
-              Ingresa a tu panel para reactivarla
-            </Link>
-          </p>
-        </div>
-      </main>
+      <div className="flex min-h-screen flex-col bg-canvas">
+        <header className="border-b border-border-subtle bg-surface">
+          <div className="mx-auto flex max-w-lg items-center justify-center px-4 py-2.5">
+            <BrandMark href="/" size="sm" />
+          </div>
+        </header>
+
+        <main className="mx-auto flex w-full max-w-md flex-1 flex-col items-center justify-center px-5 py-10 text-center">
+          <div className="surface-card w-full p-7 sm:p-8">
+            <Badge tone="warning" dot>
+              Catálogo pausado
+            </Badge>
+            <h1 className="font-display mt-3 text-2xl font-bold text-ink">{negocio.nombre}</h1>
+            <p className="mt-2 text-sm leading-relaxed text-ink-secondary">
+              Este catálogo está temporalmente pausado y no está recibiendo pedidos en este momento.
+            </p>
+            <div className="mt-6 border-t border-border-subtle pt-5">
+              <p className="text-xs text-ink-muted">¿Eres el dueño de esta tienda?</p>
+              <ButtonLink href="/login" variant="primary" size="md" fullWidth className="mt-3">
+                Ingresar a mi panel para reactivarla
+              </ButtonLink>
+              <Link
+                href="/"
+                className="mt-2 inline-flex min-h-11 items-center justify-center px-3 text-xs font-semibold text-ink-secondary hover:text-ink hover:underline"
+              >
+                Volver a CatálogoWhatsApp
+              </Link>
+            </div>
+          </div>
+        </main>
+      </div>
     );
   }
 

@@ -1,8 +1,26 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { construirUrlWhatsapp } from '@/lib/whatsapp';
+import { copiarTextoSeguro } from '@/lib/clipboard';
+import Alert from '@/components/ui/Alert';
+import Badge from '@/components/ui/Badge';
+import { Button, ButtonLink } from '@/components/ui/Button';
+import EmptyState from '@/components/ui/EmptyState';
+import { FieldError, FieldHelp, FieldLabel, Input, Textarea } from '@/components/ui/FormField';
+import Modal from '@/components/ui/Modal';
+import {
+  IconCart,
+  IconCheck,
+  IconClose,
+  IconCopy,
+  IconMinus,
+  IconPlus,
+  IconSearch,
+  IconTrash,
+  IconWhatsApp,
+} from '@/components/ui/Icons';
 
 export default function CatalogoTienda({ negocio, categorias, productos }) {
   const storageKey = `catalogo_carrito_v1_${negocio.slug}`;
@@ -23,12 +41,31 @@ export default function CatalogoTienda({ negocio, categorias, productos }) {
   const [erroresCampo, setErroresCampo] = useState({});
 
   const [pedidoConfirmado, setPedidoConfirmado] = useState(null);
-  const [copiado, setCopiado] = useState(false);
+  const [redirigiendoAuto, setRedirigiendoAuto] = useState(false);
+  const [estadoCopia, setEstadoCopia] = useState(''); // '', 'ok', 'error'
+  const redirectTimerRef = useRef(null);
 
   const mapaProductos = useMemo(
     () => new Map(productos.map((p) => [p.id, p])),
     [productos]
   );
+
+  // Limpia cualquier temporizador de redirección al desmontar
+  useEffect(() => {
+    return () => {
+      if (redirectTimerRef.current) {
+        clearTimeout(redirectTimerRef.current);
+      }
+    };
+  }, []);
+
+  function cancelarRedireccionAuto() {
+    if (redirectTimerRef.current) {
+      clearTimeout(redirectTimerRef.current);
+      redirectTimerRef.current = null;
+    }
+    setRedirigiendoAuto(false);
+  }
 
   // Hidratar carrito desde localStorage reconciliando productos que sigan activos
   useEffect(() => {
@@ -146,6 +183,14 @@ export default function CatalogoTienda({ negocio, categorias, productos }) {
     });
   }
 
+  function eliminarItem(productoId) {
+    setCarrito((prev) => {
+      const copia = { ...prev };
+      delete copia[productoId];
+      return copia;
+    });
+  }
+
   async function enviarPedido(e) {
     e.preventDefault();
     if (enviando || itemsCarrito.length === 0) return;
@@ -172,15 +217,16 @@ export default function CatalogoTienda({ negocio, categorias, productos }) {
 
       const data = await res.json();
       if (!res.ok) {
-        setErrorPedido(data.error || 'No se pudo enviar tu pedido. Inténtalo nuevamente.');
+        setErrorPedido(data.error || 'No se pudo registrar tu pedido. Inténtalo nuevamente.');
         if (data.errores) setErroresCampo(data.errores);
         return;
       }
 
-      // Limpiar carrito y mostrar pantalla de confirmación resiliente
+      // Limpiar carrito y mostrar pantalla de confirmación visible antes del salto a WhatsApp
       setCarrito({});
       setNotaCliente('');
       setDrawerAbierto(false);
+      setEstadoCopia('');
       setPedidoConfirmado({
         codigo: data.pedido.codigo,
         total: data.pedido.total,
@@ -188,12 +234,17 @@ export default function CatalogoTienda({ negocio, categorias, productos }) {
         mensajeTexto: data.mensajeTexto,
       });
 
-      // Redirección directa compatible con Safari iOS y navegadores in-app de Instagram/TikTok
-      setTimeout(() => {
-        if (typeof window !== 'undefined' && data.whatsappUrl) {
+      // Pausa breve (1.6 s) para que el comprador vea su código PED-XXX antes de saltar a WhatsApp
+      if (typeof window !== 'undefined' && data.whatsappUrl) {
+        setRedirigiendoAuto(true);
+        cancelarRedireccionAuto();
+        setRedirigiendoAuto(true);
+        redirectTimerRef.current = setTimeout(() => {
+          redirectTimerRef.current = null;
+          setRedirigiendoAuto(false);
           window.location.href = data.whatsappUrl;
-        }
-      }, 250);
+        }, 1600);
+      }
     } catch {
       setErrorPedido('Error de conexión. Revisa tu internet e intenta nuevamente.');
     } finally {
@@ -203,13 +254,10 @@ export default function CatalogoTienda({ negocio, categorias, productos }) {
 
   async function copiarResumen() {
     if (!pedidoConfirmado?.mensajeTexto) return;
-    try {
-      await navigator.clipboard.writeText(pedidoConfirmado.mensajeTexto);
-      setCopiado(true);
-      setTimeout(() => setCopiado(false), 2000);
-    } catch {
-      // Fallback silencioso
-    }
+    cancelarRedireccionAuto();
+    const ok = await copiarTextoSeguro(pedidoConfirmado.mensajeTexto);
+    setEstadoCopia(ok ? 'ok' : 'error');
+    setTimeout(() => setEstadoCopia(''), 2500);
   }
 
   const iniciales = negocio.nombre
@@ -224,171 +272,234 @@ export default function CatalogoTienda({ negocio, categorias, productos }) {
     negocio.pais
   );
 
-  return (
-    <div className="min-h-screen bg-slate-50 pb-28">
-      {/* Encabezado compacto del negocio */}
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto max-w-2xl px-4 py-5">
-          <div className="flex items-start gap-3.5">
-            {negocio.logoUrl ? (
-              <img
-                src={negocio.logoUrl}
-                alt={negocio.nombre}
-                className="h-14 w-14 shrink-0 rounded-2xl object-cover ring-1 ring-slate-200"
-              />
-            ) : (
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-emerald-600 text-lg font-bold text-white shadow-sm">
-                {iniciales || 'T'}
-              </div>
-            )}
+  const muestraYape = /yape/i.test(negocio.metodosPagoTexto || '');
 
-            <div className="min-w-0 flex-1">
-              <h1 className="text-xl font-bold leading-tight text-slate-900 sm:text-2xl">
-                {negocio.nombre}
-              </h1>
-              {negocio.descripcionCorta && (
-                <p className="mt-1 text-sm text-slate-600">{negocio.descripcionCorta}</p>
-              )}
-              <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                {negocio.metodosPagoTexto && (
-                  <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-800">
-                    {negocio.metodosPagoTexto}
-                  </span>
-                )}
-                <a
-                  href={urlConsultaDirecta}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
+  return (
+    <div className="min-h-screen bg-canvas pb-28">
+      <a href="#catalogo-productos" className="skip-link">
+        Ir al catálogo de productos
+      </a>
+
+      {/* Encabezado limpio del comercio */}
+      <header className="border-b border-border-subtle bg-surface">
+        <div className="mx-auto max-w-5xl px-4 py-5 sm:px-6">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3.5 sm:items-center">
+              {negocio.logoUrl ? (
+                <img
+                  src={negocio.logoUrl}
+                  alt={`Logo de ${negocio.nombre}`}
+                  width={64}
+                  height={64}
+                  className="h-14 w-14 shrink-0 rounded-[12px] border border-border-subtle bg-surface-subtle object-cover sm:h-16 sm:w-16"
+                />
+              ) : (
+                <div
+                  aria-hidden="true"
+                  className="font-display flex h-14 w-14 shrink-0 items-center justify-center rounded-[12px] bg-ink text-lg font-bold text-white sm:h-16 sm:w-16 sm:text-xl"
                 >
-                  Consultar por WhatsApp
-                </a>
+                  {iniciales || 'T'}
+                </div>
+              )}
+
+              <div className="min-w-0 flex-1">
+                <h1 className="font-display text-xl font-bold leading-tight tracking-tight text-ink sm:text-2xl">
+                  {negocio.nombre}
+                </h1>
+                {negocio.descripcionCorta && (
+                  <p className="mt-1 max-w-2xl text-sm leading-snug text-ink-secondary">
+                    {negocio.descripcionCorta}
+                  </p>
+                )}
+                {negocio.metodosPagoTexto && (
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <Badge tone={muestraYape ? 'yape' : 'neutral'}>
+                      Pagos: {negocio.metodosPagoTexto}
+                    </Badge>
+                  </div>
+                )}
               </div>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-2">
+              <a
+                href={urlConsultaDirecta}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-[10px] border border-whatsapp-border bg-whatsapp-soft px-4 py-2 text-sm font-semibold text-whatsapp-hover transition-colors hover:bg-whatsapp-border/35 sm:w-auto"
+              >
+                <IconWhatsApp className="h-4 w-4 shrink-0" />
+                <span>Consultar por WhatsApp</span>
+              </a>
             </div>
           </div>
         </div>
       </header>
 
-      {/* Buscador y pills de categorías sticky */}
-      <div className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
-        <div className="mx-auto max-w-2xl space-y-2.5 px-4 py-3">
-          <input
-            type="search"
-            value={busqueda}
-            onChange={(e) => setBusqueda(e.target.value)}
-            placeholder="Buscar productos..."
-            className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-200"
-          />
-
-          {(categoriasVisibles.length > 0 || haySinCategoria) && (
-            <div className="no-scrollbar flex gap-2 overflow-x-auto pb-0.5">
+      {/* Buscador y categorías sticky */}
+      <div className="sticky top-0 z-20 border-b border-border-subtle bg-surface/95 backdrop-blur">
+        <div className="mx-auto max-w-5xl space-y-2.5 px-4 py-3 sm:px-6">
+          <div className="relative">
+            <span className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-ink-muted">
+              <IconSearch className="h-4 w-4" />
+            </span>
+            <input
+              type="search"
+              value={busqueda}
+              onChange={(e) => setBusqueda(e.target.value)}
+              placeholder="Buscar producto..."
+              aria-label="Buscar producto en el catálogo"
+              className="min-h-11 w-full rounded-[10px] border border-border-control bg-canvas pl-10 pr-11 text-base text-ink placeholder:text-ink-muted/85 transition-colors focus:border-brand focus:bg-surface focus:outline-none focus:ring-2 focus:ring-brand/20 sm:text-sm"
+            />
+            {busqueda && (
               <button
                 type="button"
-                onClick={() => setCategoriaActiva('todas')}
-                className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                  categoriaActiva === 'todas'
-                    ? 'bg-emerald-600 text-white'
-                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                }`}
+                onClick={() => setBusqueda('')}
+                aria-label="Limpiar búsqueda"
+                className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-[10px] text-ink-muted hover:text-ink"
               >
-                Todos
+                <IconClose className="h-4 w-4" />
               </button>
-              {categoriasVisibles.map((cat) => (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => setCategoriaActiva(cat.id)}
-                  className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                    categoriaActiva === cat.id
-                      ? 'bg-emerald-600 text-white'
-                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                  }`}
-                >
-                  {cat.nombre}
-                </button>
-              ))}
-              {haySinCategoria && categoriasVisibles.length > 0 && (
+            )}
+          </div>
+
+          {(categoriasVisibles.length > 0 || haySinCategoria) && (
+            <div className="relative">
+              <div
+                role="tablist"
+                aria-label="Filtrar por categoría"
+                className="no-scrollbar flex gap-2 overflow-x-auto pr-8"
+              >
                 <button
                   type="button"
-                  onClick={() => setCategoriaActiva('sin-categoria')}
-                  className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                    categoriaActiva === 'sin-categoria'
-                      ? 'bg-emerald-600 text-white'
-                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  role="tab"
+                  aria-selected={categoriaActiva === 'todas'}
+                  onClick={() => setCategoriaActiva('todas')}
+                  className={`min-h-10 shrink-0 rounded-full px-4 py-1.5 text-sm font-semibold transition-colors ${
+                    categoriaActiva === 'todas'
+                      ? 'bg-ink text-white'
+                      : 'border border-border-subtle bg-surface-subtle text-ink-secondary hover:bg-surface-hover hover:text-ink'
                   }`}
                 >
-                  Otros
+                  Todos
                 </button>
-              )}
+                {categoriasVisibles.map((cat) => (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={categoriaActiva === cat.id}
+                    onClick={() => setCategoriaActiva(cat.id)}
+                    className={`min-h-10 shrink-0 rounded-full px-4 py-1.5 text-sm font-semibold transition-colors ${
+                      categoriaActiva === cat.id
+                        ? 'bg-ink text-white'
+                        : 'border border-border-subtle bg-surface-subtle text-ink-secondary hover:bg-surface-hover hover:text-ink'
+                    }`}
+                  >
+                    {cat.nombre}
+                  </button>
+                ))}
+                {haySinCategoria && categoriasVisibles.length > 0 && (
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={categoriaActiva === 'sin-categoria'}
+                    onClick={() => setCategoriaActiva('sin-categoria')}
+                    className={`min-h-10 shrink-0 rounded-full px-4 py-1.5 text-sm font-semibold transition-colors ${
+                      categoriaActiva === 'sin-categoria'
+                        ? 'bg-ink text-white'
+                        : 'border border-border-subtle bg-surface-subtle text-ink-secondary hover:bg-surface-hover hover:text-ink'
+                    }`}
+                  >
+                    Otros
+                  </button>
+                )}
+              </div>
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-surface to-transparent sm:hidden"
+              />
             </div>
           )}
         </div>
       </div>
 
-      {/* Lista de productos */}
-      <main className="mx-auto max-w-2xl px-4 pt-4">
+      {/* Lista / grilla de productos */}
+      <main id="catalogo-productos" className="mx-auto max-w-5xl px-4 pt-5 sm:px-6">
         {productos.length === 0 ? (
-          <div className="rounded-2xl bg-white p-8 text-center shadow-sm ring-1 ring-slate-200">
-            <p className="text-base font-semibold text-slate-800">
-              Esta tienda aún no tiene productos publicados.
-            </p>
-            <p className="mt-1 text-sm text-slate-500">Vuelve pronto o escríbenos por WhatsApp.</p>
-          </div>
+          <EmptyState
+            title="Esta tienda aún no tiene productos publicados"
+            description="Vuelve pronto o escríbenos directamente por WhatsApp para consultar disponibilidad."
+            action={
+              <ButtonLink href={urlConsultaDirecta} external target="_blank" rel="noreferrer" variant="whatsapp">
+                <IconWhatsApp className="h-4 w-4" />
+                Escribir por WhatsApp
+              </ButtonLink>
+            }
+          />
         ) : productosFiltrados.length === 0 ? (
-          <div className="rounded-2xl bg-white p-8 text-center shadow-sm ring-1 ring-slate-200">
-            <p className="text-sm font-semibold text-slate-800">
-              No encontramos productos para &ldquo;{busqueda}&rdquo;
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                setBusqueda('');
-                setCategoriaActiva('todas');
-              }}
-              className="mt-3 text-xs font-semibold text-emerald-700 hover:underline"
-            >
-              Ver todo el catálogo
-            </button>
-          </div>
+          <EmptyState
+            title={`Sin resultados para "${busqueda}"`}
+            description="Prueba con otro nombre o vuelve a ver todos los productos disponibles."
+            action={
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setBusqueda('');
+                  setCategoriaActiva('todas');
+                }}
+              >
+                Ver todo el catálogo
+              </Button>
+            }
+          />
         ) : (
-          <div className="space-y-3">
-            {productosFiltrados.map((producto) => {
+          <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
+            {productosFiltrados.map((producto, idx) => {
               const qty = carrito[producto.id] || 0;
 
               return (
                 <article
                   key={producto.id}
-                  className={`flex gap-3.5 rounded-2xl bg-white p-3.5 shadow-sm ring-1 transition ${
-                    qty > 0 ? 'ring-emerald-400' : 'ring-slate-200'
+                  className={`flex gap-3 rounded-[14px] border bg-surface p-3.5 transition-colors sm:gap-3.5 sm:p-4 ${
+                    qty > 0
+                      ? 'border-brand ring-1 ring-brand shadow-xs'
+                      : 'border-border-subtle shadow-[0_1px_2px_rgb(28_25_23/0.04)]'
                   }`}
                 >
                   {producto.fotoUrl ? (
                     <img
                       src={producto.fotoUrl}
                       alt={producto.nombre}
-                      loading="lazy"
-                      className="h-24 w-24 shrink-0 rounded-xl object-cover ring-1 ring-slate-100"
+                      width={112}
+                      height={112}
+                      loading={idx < 4 ? 'eager' : 'lazy'}
+                      fetchPriority={idx < 2 ? 'high' : undefined}
+                      className="h-[88px] w-[88px] shrink-0 rounded-[10px] border border-border-subtle bg-surface-subtle object-cover sm:h-28 sm:w-28"
                     />
                   ) : (
-                    <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-xs font-medium text-slate-400">
+                    <div
+                      aria-hidden="true"
+                      className="font-display flex h-[88px] w-[88px] shrink-0 items-center justify-center rounded-[10px] border border-border-subtle bg-surface-subtle text-lg font-bold text-ink-muted sm:h-28 sm:w-28"
+                    >
                       {producto.nombre.slice(0, 2).toUpperCase()}
                     </div>
                   )}
 
-                  <div className="flex min-w-0 flex-1 flex-col justify-between">
+                  <div className="flex min-w-0 flex-1 flex-col justify-between gap-2.5">
                     <div>
-                      <h2 className="text-sm font-bold leading-snug text-slate-900 sm:text-base">
+                      <h2 className="line-clamp-2 text-[15px] font-bold leading-snug text-ink sm:text-base">
                         {producto.nombre}
                       </h2>
                       {producto.descripcion && (
-                        <p className="mt-0.5 line-clamp-2 text-xs text-slate-500 sm:text-sm">
+                        <p className="mt-1 line-clamp-2 text-[13px] leading-snug text-ink-secondary">
                           {producto.descripcion}
                         </p>
                       )}
                     </div>
 
-                    <div className="mt-2.5 flex items-center justify-between gap-2">
-                      <p className="text-base font-extrabold text-emerald-700">
+                    <div className="flex items-center justify-between gap-2 pt-1">
+                      <p className="tabular-nums shrink-0 whitespace-nowrap text-[15px] font-bold text-ink sm:text-[17px]">
                         {negocio.simboloMoneda} {producto.precio}
                       </p>
 
@@ -396,30 +507,34 @@ export default function CatalogoTienda({ negocio, categorias, productos }) {
                         <button
                           type="button"
                           onClick={() => agregar(producto.id)}
-                          className="rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700 active:scale-95 sm:text-sm"
+                          className="inline-flex min-h-10 shrink-0 items-center gap-1 whitespace-nowrap rounded-[10px] bg-brand px-3 py-2 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-brand-hover active:scale-[0.98] sm:px-3.5"
                         >
-                          + Agregar
+                          <IconPlus className="h-4 w-4" />
+                          <span>Agregar</span>
                         </button>
                       ) : (
-                        <div className="inline-flex items-center gap-2 rounded-xl bg-emerald-50 p-1 ring-1 ring-emerald-200">
+                        <div className="inline-flex shrink-0 items-center gap-0.5 rounded-[10px] border border-brand-border bg-brand-soft p-0.5 sm:gap-1">
                           <button
                             type="button"
                             onClick={() => quitar(producto.id)}
                             aria-label={`Quitar uno de ${producto.nombre}`}
-                            className="flex h-7 w-7 items-center justify-center rounded-lg bg-white text-base font-bold text-emerald-800 shadow-sm hover:bg-emerald-100"
+                            className="flex h-9 w-9 items-center justify-center rounded-[8px] bg-surface text-ink shadow-xs transition-colors hover:bg-surface-subtle active:scale-95 sm:h-10 sm:w-10"
                           >
-                            −
+                            <IconMinus className="h-4 w-4" />
                           </button>
-                          <span className="min-w-[1.25rem] text-center text-sm font-bold text-emerald-900">
+                          <span
+                            aria-live="polite"
+                            className="tabular-nums min-w-[1.5rem] text-center text-sm font-bold text-brand-hover sm:min-w-[1.75rem]"
+                          >
                             {qty}
                           </span>
                           <button
                             type="button"
                             onClick={() => agregar(producto.id)}
                             aria-label={`Agregar uno más de ${producto.nombre}`}
-                            className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-600 text-base font-bold text-white shadow-sm hover:bg-emerald-700"
+                            className="flex h-9 w-9 items-center justify-center rounded-[8px] bg-brand text-white shadow-xs transition-colors hover:bg-brand-hover active:scale-95 sm:h-10 sm:w-10"
                           >
-                            +
+                            <IconPlus className="h-4 w-4" />
                           </button>
                         </div>
                       )}
@@ -431,11 +546,11 @@ export default function CatalogoTienda({ negocio, categorias, productos }) {
           </div>
         )}
 
-        <footer className="mt-10 pb-4 text-center text-xs text-slate-400">
+        <footer className="mt-10 border-t border-border-subtle pt-5 pb-4 text-center text-xs text-ink-muted">
           Catálogo creado con{' '}
           <Link
             href="/?ref=tienda"
-            className="font-semibold text-slate-500 transition hover:text-emerald-700 hover:underline"
+            className="inline-flex min-h-10 items-center font-semibold text-ink-secondary transition-colors hover:text-brand hover:underline"
           >
             CatálogoWhatsApp
           </Link>
@@ -444,20 +559,21 @@ export default function CatalogoTienda({ negocio, categorias, productos }) {
 
       {/* Barra inferior fija del carrito */}
       {totalUnidades > 0 && !drawerAbierto && !pedidoConfirmado && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 p-3 backdrop-blur">
-          <div className="mx-auto max-w-2xl">
+        <div className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-border-subtle bg-surface/95 px-4 pt-3 shadow-[0_-4px_16px_rgb(28_25_23/0.08)] backdrop-blur">
+          <div className="mx-auto max-w-5xl">
             <button
               type="button"
               onClick={() => setDrawerAbierto(true)}
-              className="flex w-full items-center justify-between rounded-2xl bg-emerald-600 px-5 py-3.5 text-white shadow-lg transition hover:bg-emerald-700 active:scale-[0.99]"
+              className="flex min-h-13 w-full items-center justify-between rounded-[12px] bg-brand px-4 py-3 text-white shadow-md transition-colors hover:bg-brand-hover active:scale-[0.99] sm:px-5"
             >
               <span className="inline-flex items-center gap-2.5 text-sm font-bold sm:text-base">
-                <span className="flex h-6 min-w-[1.5rem] items-center justify-center rounded-full bg-white/20 px-2 text-xs font-extrabold">
+                <span className="tabular-nums inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-white/20 px-2 text-xs font-bold">
                   {totalUnidades}
                 </span>
-                Ver mi pedido
+                <IconCart className="h-5 w-5 shrink-0" />
+                <span>Ver mi pedido</span>
               </span>
-              <span className="text-base font-extrabold">
+              <span className="tabular-nums whitespace-nowrap text-base font-bold sm:text-lg">
                 {negocio.simboloMoneda} {totalFormateado}
               </span>
             </button>
@@ -465,226 +581,309 @@ export default function CatalogoTienda({ negocio, categorias, productos }) {
         </div>
       )}
 
-      {/* Modal / Drawer de confirmación de pedido */}
-      {drawerAbierto && (
-        <div className="fixed inset-0 z-40 flex items-end justify-center bg-slate-900/50 sm:items-center sm:p-4">
-          <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-3xl sm:p-6">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h2 className="text-lg font-bold text-slate-900">Tu pedido</h2>
-              <button
-                type="button"
-                onClick={() => setDrawerAbierto(false)}
-                className="rounded-lg px-2.5 py-1 text-sm font-semibold text-slate-500 hover:bg-slate-100 hover:text-slate-800"
-              >
-                Cerrar ✕
-              </button>
-            </div>
-
-            {itemsCarrito.length === 0 ? (
-              <div className="py-8 text-center">
-                <p className="text-sm text-slate-600">Tu carrito está vacío.</p>
-              </div>
-            ) : (
-              <>
-                {/* Resumen editable de ítems */}
-                <ul className="mt-3 divide-y divide-slate-100">
-                  {itemsCarrito.map(({ producto, cantidad, subtotal }) => (
-                    <li
-                      key={producto.id}
-                      className="flex items-center justify-between gap-3 py-2.5"
-                    >
+      {/* Bottom sheet / Modal de revisión y envío a WhatsApp */}
+      <Modal
+        open={drawerAbierto}
+        onClose={() => setDrawerAbierto(false)}
+        title="Tu pedido"
+        subtitle={`${negocio.nombre} · ${totalUnidades} ${totalUnidades === 1 ? 'producto' : 'productos'}`}
+        variant="sheet"
+        maxWidthClass="max-w-lg"
+        footer={
+          itemsCarrito.length > 0 ? (
+            <Button
+              type="submit"
+              form="form-checkout-whatsapp"
+              variant="whatsapp"
+              size="lg"
+              fullWidth
+              disabled={enviando}
+            >
+              <IconWhatsApp className="h-5 w-5 shrink-0" />
+              <span className="tabular-nums">
+                {enviando
+                  ? 'Preparando pedido...'
+                  : `Pedir por WhatsApp (${negocio.simboloMoneda} ${totalFormateado})`}
+              </span>
+            </Button>
+          ) : null
+        }
+      >
+        {itemsCarrito.length === 0 ? (
+          <div className="py-8 text-center">
+            <p className="text-sm text-ink-secondary">Tu carrito está vacío.</p>
+            <Button
+              variant="secondary"
+              onClick={() => setDrawerAbierto(false)}
+              className="mt-4"
+            >
+              Seguir viendo productos
+            </Button>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {/* Lista de ítems acotada en altura cuando hay 4+ productos sin scroll horizontal */}
+            <div className={itemsCarrito.length >= 4 ? 'max-h-[28dvh] overflow-x-hidden overflow-y-auto pr-1' : ''}>
+              <ul className="divide-y divide-border-subtle">
+                {itemsCarrito.map(({ producto, cantidad, subtotal }) => (
+                  <li key={producto.id} className="py-2.5 first:pt-0">
+                    <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-semibold text-slate-900">
+                        <p className="text-sm font-semibold leading-snug text-ink">
                           {producto.nombre}
                         </p>
-                        <p className="text-xs text-slate-500">
+                        <p className="tabular-nums mt-0.5 text-xs text-ink-muted">
                           {negocio.simboloMoneda} {producto.precio} c/u
                         </p>
                       </div>
-
-                      <div className="flex items-center gap-2">
-                        <div className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 p-0.5">
-                          <button
-                            type="button"
-                            onClick={() => quitar(producto.id)}
-                            className="flex h-6 w-6 items-center justify-center rounded-md bg-white text-sm font-bold text-slate-700"
-                          >
-                            −
-                          </button>
-                          <span className="min-w-[1.25rem] text-center text-xs font-bold text-slate-900">
-                            {cantidad}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => agregar(producto.id)}
-                            className="flex h-6 w-6 items-center justify-center rounded-md bg-white text-sm font-bold text-slate-700"
-                          >
-                            +
-                          </button>
-                        </div>
-                        <span className="w-16 text-right text-sm font-bold text-slate-900">
-                          {negocio.simboloMoneda} {subtotal}
-                        </span>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-
-                <div className="mt-3 flex items-center justify-between rounded-xl bg-emerald-50 px-4 py-3">
-                  <span className="text-sm font-semibold text-emerald-900">Total del pedido</span>
-                  <span className="text-lg font-extrabold text-emerald-700">
-                    {negocio.simboloMoneda} {totalFormateado}
-                  </span>
-                </div>
-
-                {/* Formulario del cliente */}
-                <form onSubmit={enviarPedido} className="mt-4 space-y-3.5">
-                  {errorPedido && (
-                    <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">
-                      {errorPedido}
+                      <button
+                        type="button"
+                        onClick={() => eliminarItem(producto.id)}
+                        aria-label={`Eliminar ${producto.nombre} del pedido`}
+                        className="-mt-1 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] text-ink-muted transition-colors hover:bg-danger-bg hover:text-danger-ink"
+                      >
+                        <IconTrash className="h-4 w-4" />
+                      </button>
                     </div>
-                  )}
 
-                  {/* Campo honeypot oculto anti-bot */}
-                  <input
-                    type="text"
-                    name="website"
-                    value={website}
-                    onChange={(e) => setWebsite(e.target.value)}
-                    tabIndex={-1}
-                    autoComplete="off"
-                    className="sr-only"
-                    aria-hidden="true"
-                  />
+                    <div className="mt-2 flex items-center justify-between gap-3">
+                      <div className="inline-flex items-center gap-1 rounded-[10px] border border-border-subtle bg-surface-subtle p-0.5">
+                        <button
+                          type="button"
+                          onClick={() => quitar(producto.id)}
+                          aria-label={`Disminuir cantidad de ${producto.nombre}`}
+                          className="flex h-9 w-9 items-center justify-center rounded-[8px] bg-surface text-ink shadow-xs hover:bg-surface-hover sm:h-10 sm:w-10"
+                        >
+                          <IconMinus className="h-4 w-4" />
+                        </button>
+                        <span className="tabular-nums min-w-[1.75rem] text-center text-sm font-bold text-ink">
+                          {cantidad}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => agregar(producto.id)}
+                          aria-label={`Aumentar cantidad de ${producto.nombre}`}
+                          className="flex h-9 w-9 items-center justify-center rounded-[8px] bg-surface text-ink shadow-xs hover:bg-surface-hover sm:h-10 sm:w-10"
+                        >
+                          <IconPlus className="h-4 w-4" />
+                        </button>
+                      </div>
 
-                  <div>
-                    <label
-                      htmlFor="clienteNombre"
-                      className="block text-xs font-semibold text-slate-700"
-                    >
-                      Tu nombre *
-                    </label>
-                    <input
-                      id="clienteNombre"
-                      type="text"
-                      required
-                      value={clienteNombre}
-                      onChange={(e) => setClienteNombre(e.target.value)}
-                      placeholder="Ej. María Pérez"
-                      className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200"
-                    />
-                    {erroresCampo.clienteNombre && (
-                      <p className="mt-1 text-xs text-red-600">{erroresCampo.clienteNombre}</p>
-                    )}
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="clienteTelefono"
-                      className="block text-xs font-semibold text-slate-700"
-                    >
-                      Tu celular / WhatsApp *
-                    </label>
-                    <input
-                      id="clienteTelefono"
-                      type="tel"
-                      required
-                      value={clienteTelefono}
-                      onChange={(e) => setClienteTelefono(e.target.value)}
-                      placeholder="Ej. 987 654 321"
-                      className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200"
-                    />
-                    {erroresCampo.clienteTelefono ? (
-                      <p className="mt-1 text-xs text-red-600">{erroresCampo.clienteTelefono}</p>
-                    ) : (
-                      <p className="mt-1 text-[11px] text-slate-500">
-                        Para confirmar tu pedido y coordinar entrega o pago.
-                      </p>
-                    )}
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="notaCliente"
-                      className="block text-xs font-semibold text-slate-700"
-                    >
-                      Dirección o nota (opcional)
-                    </label>
-                    <textarea
-                      id="notaCliente"
-                      rows={2}
-                      maxLength={300}
-                      value={notaCliente}
-                      onChange={(e) => setNotaCliente(e.target.value)}
-                      placeholder="Ej. Av. Larco 123 · Sin ají · Pago con Yape"
-                      className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-base text-slate-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200"
-                    />
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={enviando}
-                    className="w-full rounded-2xl bg-emerald-600 px-5 py-3.5 text-base font-bold text-white shadow-md transition hover:bg-emerald-700 disabled:opacity-60"
-                  >
-                    {enviando
-                      ? 'Registrando pedido...'
-                      : `Pedir por WhatsApp (${negocio.simboloMoneda} ${totalFormateado})`}
-                  </button>
-                </form>
-              </>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Pantalla de confirmación resiliente (si el navegador interno bloquea el salto automático) */}
-      {pedidoConfirmado && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
-          <div className="w-full max-w-md rounded-3xl bg-white p-6 text-center shadow-2xl">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-2xl text-emerald-700">
-              ✓
+                      <span className="tabular-nums whitespace-nowrap text-sm font-bold text-ink">
+                        {negocio.simboloMoneda} {subtotal}
+                      </span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
             </div>
-            <h2 className="mt-3 text-xl font-bold text-slate-900">¡Pedido registrado!</h2>
-            <p className="mt-1 text-sm text-slate-600">
-              Código:{' '}
-              <span className="font-mono font-bold text-slate-900">{pedidoConfirmado.codigo}</span>{' '}
-              · Total:{' '}
-              <strong className="text-emerald-700">
+
+            {/* Total y aclaración de pago */}
+            <div className="rounded-[12px] border border-border-subtle bg-canvas px-4 py-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-semibold text-ink-secondary">Total a coordinar</span>
+                <span className="tabular-nums font-display whitespace-nowrap text-xl font-bold text-ink">
+                  {negocio.simboloMoneda} {totalFormateado}
+                </span>
+              </div>
+              <p className="mt-1 text-xs leading-relaxed text-ink-muted">
+                Al continuar se abrirá tu WhatsApp con el pedido listo. El pago
+                {negocio.metodosPagoTexto ? ` (${negocio.metodosPagoTexto})` : ''} y la entrega se
+                coordinan directamente con {negocio.nombre}.
+              </p>
+            </div>
+
+            {/* Formulario del cliente */}
+            <form id="form-checkout-whatsapp" onSubmit={enviarPedido} className="space-y-3.5">
+              {errorPedido && <Alert tone="danger">{errorPedido}</Alert>}
+
+              {/* Campo honeypot oculto anti-bot */}
+              <input
+                type="text"
+                name="website"
+                value={website}
+                onChange={(e) => setWebsite(e.target.value)}
+                tabIndex={-1}
+                autoComplete="off"
+                className="sr-only"
+                aria-hidden="true"
+              />
+
+              <div>
+                <FieldLabel htmlFor="clienteNombre" required>
+                  Tu nombre
+                </FieldLabel>
+                <Input
+                  id="clienteNombre"
+                  type="text"
+                  required
+                  autoComplete="name"
+                  value={clienteNombre}
+                  onChange={(e) => {
+                    setClienteNombre(e.target.value);
+                    if (erroresCampo.clienteNombre) {
+                      setErroresCampo((prev) => ({ ...prev, clienteNombre: undefined }));
+                    }
+                  }}
+                  placeholder="Ej. María Pérez"
+                  error={Boolean(erroresCampo.clienteNombre)}
+                  aria-describedby={erroresCampo.clienteNombre ? 'err-clienteNombre' : undefined}
+                  className="mt-1.5"
+                />
+                <FieldError id="err-clienteNombre">{erroresCampo.clienteNombre}</FieldError>
+              </div>
+
+              <div>
+                <FieldLabel htmlFor="clienteTelefono" required>
+                  Tu celular / WhatsApp
+                </FieldLabel>
+                <Input
+                  id="clienteTelefono"
+                  type="tel"
+                  required
+                  autoComplete="tel"
+                  value={clienteTelefono}
+                  onChange={(e) => {
+                    setClienteTelefono(e.target.value);
+                    if (erroresCampo.clienteTelefono) {
+                      setErroresCampo((prev) => ({ ...prev, clienteTelefono: undefined }));
+                    }
+                  }}
+                  placeholder="Ej. 987 654 321"
+                  error={Boolean(erroresCampo.clienteTelefono)}
+                  aria-describedby={
+                    erroresCampo.clienteTelefono ? 'err-clienteTelefono' : 'help-clienteTelefono'
+                  }
+                  className="mt-1.5"
+                />
+                {erroresCampo.clienteTelefono ? (
+                  <FieldError id="err-clienteTelefono">{erroresCampo.clienteTelefono}</FieldError>
+                ) : (
+                  <FieldHelp id="help-clienteTelefono">
+                    Lo usará el negocio para confirmar tu pedido y coordinar pago o entrega.
+                  </FieldHelp>
+                )}
+              </div>
+
+              <div>
+                <FieldLabel htmlFor="notaCliente">Dirección o nota (opcional)</FieldLabel>
+                <Textarea
+                  id="notaCliente"
+                  rows={2}
+                  maxLength={300}
+                  value={notaCliente}
+                  onChange={(e) => setNotaCliente(e.target.value)}
+                  placeholder="Ej. Av. Larco 123 · Sin ají · Pago con Yape"
+                  className="mt-1.5"
+                />
+              </div>
+            </form>
+          </div>
+        )}
+      </Modal>
+
+      {/* Pantalla de confirmación resiliente */}
+      <Modal
+        open={Boolean(pedidoConfirmado)}
+        onClose={() => {
+          cancelarRedireccionAuto();
+          setPedidoConfirmado(null);
+        }}
+        variant="dialog"
+        maxWidthClass="max-w-md"
+        hideHeader
+        ariaLabel="Resumen de pedido listo para enviar por WhatsApp"
+      >
+        {pedidoConfirmado && (
+          <div className="text-center">
+            <div
+              aria-hidden="true"
+              className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-whatsapp-soft text-whatsapp-hover"
+            >
+              <IconCheck className="h-6 w-6" />
+            </div>
+
+            <h2 className="font-display mt-3 text-xl font-bold text-ink">
+              Pedido guardado: falta enviarlo por WhatsApp
+            </h2>
+
+            <div className="mt-3 inline-flex flex-wrap items-center justify-center gap-2 rounded-[10px] border border-border-subtle bg-canvas px-3.5 py-2 text-sm">
+              <span className="text-ink-secondary">Código:</span>
+              <span className="font-mono font-bold text-ink">{pedidoConfirmado.codigo}</span>
+              <span className="text-border-control" aria-hidden="true">
+                ·
+              </span>
+              <span className="tabular-nums font-bold text-ink">
                 {negocio.simboloMoneda} {pedidoConfirmado.total}
-              </strong>
-            </p>
-            <p className="mt-2 text-xs text-slate-500">
-              Te estamos redirigiendo a WhatsApp. Si no se abrió automáticamente, toca el botón verde
-              de abajo para enviar tu pedido a <strong>{negocio.nombre}</strong>.
+              </span>
+            </div>
+
+            <p className="mt-3 text-sm leading-relaxed text-ink-secondary">
+              {redirigiendoAuto ? (
+                <>
+                  Abriendo WhatsApp para enviarlo a <strong>{negocio.nombre}</strong> en un
+                  instante... También puedes tocar el botón de abajo ahora mismo.
+                </>
+              ) : (
+                <>
+                  Pulsa <strong>&ldquo;Abrir WhatsApp ahora&rdquo;</strong> para enviar tu pedido a{' '}
+                  <strong>{negocio.nombre}</strong> y coordinar el pago o la entrega.
+                </>
+              )}
             </p>
 
             <div className="mt-5 space-y-2.5">
-              <a
+              <ButtonLink
                 href={pedidoConfirmado.whatsappUrl}
-                className="block w-full rounded-2xl bg-emerald-600 px-5 py-3.5 text-base font-bold text-white shadow-sm hover:bg-emerald-700"
+                external
+                onClick={cancelarRedireccionAuto}
+                variant="whatsapp"
+                size="lg"
+                fullWidth
               >
-                Abrir WhatsApp ahora
-              </a>
+                <IconWhatsApp className="h-5 w-5" />
+                <span>Abrir WhatsApp ahora</span>
+              </ButtonLink>
 
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                size="md"
+                fullWidth
                 onClick={copiarResumen}
-                className="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
               >
-                {copiado ? '¡Resumen copiado!' : 'Copiar resumen del pedido'}
-              </button>
+                <IconCopy className="h-4 w-4" />
+                <span>
+                  {estadoCopia === 'ok'
+                    ? '¡Resumen copiado!'
+                    : estadoCopia === 'error'
+                      ? 'No se pudo copiar automáticamente'
+                      : 'Copiar resumen del pedido'}
+                </span>
+              </Button>
 
-              <button
-                type="button"
-                onClick={() => setPedidoConfirmado(null)}
-                className="w-full rounded-xl px-4 py-2 text-xs font-semibold text-slate-500 hover:text-slate-800"
+              <p className="sr-only" aria-live="polite">
+                {estadoCopia === 'ok'
+                  ? 'Resumen del pedido copiado al portapapeles.'
+                  : estadoCopia === 'error'
+                    ? 'Tu navegador bloqueó el copiado automático.'
+                    : ''}
+              </p>
+
+              <Button
+                variant="ghost"
+                size="md"
+                fullWidth
+                onClick={() => {
+                  cancelarRedireccionAuto();
+                  setPedidoConfirmado(null);
+                }}
               >
                 Seguir viendo el catálogo
-              </button>
+              </Button>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </Modal>
     </div>
   );
 }

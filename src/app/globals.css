@@ -1,13 +1,104 @@
 @import "tailwindcss";
 
+@theme inline {
+  --font-sans: var(--font-sans), "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: var(--font-display), "Bricolage Grotesque", var(--font-sans), system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+
+  --color-brand: #B83B0A;
+  --color-brand-hover: #962E07;
+  --color-brand-active: #7C2405;
+  --color-brand-soft: #FDF2EC;
+  --color-brand-border: #F4C8B2;
+
+  --color-accent-ink: #1E3A5F;
+  --color-accent-ink-hover: #162C49;
+  --color-accent-ink-soft: #EDF2F8;
+
+  --color-canvas: #FAF8F5;
+  --color-surface: #FFFFFF;
+  --color-surface-subtle: #F3EFEA;
+  --color-surface-hover: #ECE6DF;
+
+  --color-ink: #1C1917;
+  --color-ink-secondary: #57534E;
+  --color-ink-muted: #6B655E;
+
+  --color-border-subtle: #E6E0D8;
+  --color-border-control: #91897F;
+
+  --color-whatsapp: #157347;
+  --color-whatsapp-hover: #115E3A;
+  --color-whatsapp-active: #0E4B2E;
+  --color-whatsapp-soft: #ECFDF3;
+  --color-whatsapp-border: #A7DFBE;
+
+  --color-yape-soft: #F5F0FA;
+  --color-yape-ink: #6B21A8;
+  --color-yape-border: #DCCAEF;
+
+  --color-success-bg: #EDF7F0;
+  --color-success-ink: #166534;
+  --color-success-border: #B7E0C4;
+
+  --color-warning-bg: #FEF7E0;
+  --color-warning-ink: #854D0E;
+  --color-warning-border: #F2D28B;
+  --color-warning-cta: #9A5508;
+  --color-warning-cta-hover: #7E4506;
+
+  --color-danger-bg: #FEF2F2;
+  --color-danger-ink: #991B1B;
+  --color-danger-border: #F3C4C4;
+  --color-danger-cta: #B91C1C;
+  --color-danger-cta-hover: #991B1B;
+
+  --color-info-bg: #EFF6FF;
+  --color-info-ink: #1E40AF;
+  --color-info-border: #BFDBFE;
+}
+
 :root {
   color-scheme: light;
+  --color-focus-ring: #B83B0A;
+  --color-disabled-bg: #E7E2DC;
+  --color-disabled-ink: #78716C;
+}
+
+html {
+  background-color: var(--color-canvas);
+  color: var(--color-ink);
+  -webkit-tap-highlight-color: rgb(184 59 10 / 0.12);
 }
 
 body {
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  background-color: #f8fafc;
-  color: #0f172a;
+  font-family: var(--font-sans);
+  background-color: var(--color-canvas);
+  color: var(--color-ink);
+  text-rendering: optimizeLegibility;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.surface-card {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 14px;
+  box-shadow: 0 1px 2px rgb(28 25 23 / 0.04);
+}
+
+.pb-safe {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+.pb-safe-nav {
+  padding-bottom: env(safe-area-inset-bottom);
 }
 
 .no-scrollbar {
@@ -17,4 +108,50 @@ body {
 
 .no-scrollbar::-webkit-scrollbar {
   display: none;
+}
+
+input[type="search"]::-webkit-search-cancel-button,
+input[type="search"]::-webkit-search-decoration {
+  display: none;
+  -webkit-appearance: none;
+}
+
+/* Foco visible accesible para teclado en controles interactivos */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+/* Skip link accesible para teclado */
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0.5rem;
+  z-index: 60;
+  border-radius: 10px;
+  background-color: var(--color-ink);
+  color: #ffffff;
+  padding: 0.625rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.skip-link:focus {
+  left: 0.75rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

@@ -1,47 +1,67 @@
 import Link from 'next/link';
+import { obtenerSesionActual } from '@/lib/auth';
 import {
   esSoporteWhatsappValido,
   getPrecioPlanMensual,
+  getPrecioPlanUsd,
   getSoporteWhatsapp,
 } from '@/lib/env';
 import { construirUrlWhatsapp } from '@/lib/whatsapp';
+import BrandMark from '@/components/ui/BrandMark';
+import Badge from '@/components/ui/Badge';
+import { ButtonLink } from '@/components/ui/Button';
+import { IconCheck, IconExternalLink, IconWhatsApp } from '@/components/ui/Icons';
 
 export const dynamic = 'force-dynamic';
+
+export const metadata = {
+  openGraph: {
+    title: 'CatálogoWhatsApp — Tu catálogo online con pedidos a WhatsApp',
+    description:
+      'Publica tus productos desde el celular y recibe pedidos ordenados por WhatsApp. Prueba 14 días gratis, sin tarjeta ni comisiones.',
+    siteName: 'CatálogoWhatsApp',
+    type: 'website',
+  },
+};
 
 const RUBROS = [
   'Pollerías y comida',
   'Bodegas y minimarkets',
   'Tiendas de ropa',
+  'Postres y pastelerías',
   'Cosméticos y belleza',
   'Ferreterías',
-  'Postres y pastelerías',
   'Accesorios y regalos',
   'Emprendimientos',
 ];
 
 const PASOS = [
   {
-    numero: '1',
-    titulo: 'Crea tu link en 2 minutos',
+    numero: '01',
+    titulo: 'Crea tu enlace en 2 minutos',
     descripcion:
-      'Regístrate con el nombre de tu negocio y tu número de WhatsApp. Al instante tendrás tu propio enlace: /tienda/tunegocio.',
+      'Regístrate con el nombre de tu negocio y tu número de WhatsApp. Al instante tendrás tu tienda lista en /tienda/tunegocio.',
   },
   {
-    numero: '2',
+    numero: '02',
     titulo: 'Sube productos desde tu celular',
     descripcion:
-      'Toma foto, escribe nombre y precio. En menos de 10 minutos tendrás tu catálogo ordenado y listo para vender.',
+      'Toma foto, escribe nombre y precio. En menos de 10 minutos puedes publicar tus primeros 10 productos ordenados por categoría.',
   },
   {
-    numero: '3',
-    titulo: 'Recibe pedidos ordenados por WhatsApp',
+    numero: '03',
+    titulo: 'Recibe pedidos ordenados en WhatsApp',
     descripcion:
-      'Tus clientes eligen solos y tocan "Pedir por WhatsApp". El pedido llega con cantidades y total listo para cobrar por Yape.',
+      'Tus clientes eligen solos y envían su orden con código, cantidades y total. Tú confirmas y cobras por Yape, Plin o efectivo.',
   },
 ];
 
-export default function HomePage() {
+export default async function HomePage() {
+  const session = await obtenerSesionActual();
+  const esSuperadmin = session?.rol === 'superadmin';
+  const panelHref = esSuperadmin ? '/admin' : '/panel';
   const precioMensual = getPrecioPlanMensual();
+  const precioInternacional = getPrecioPlanUsd();
   const soporteWhatsapp = getSoporteWhatsapp();
   const urlSoporte = esSoporteWhatsappValido(soporteWhatsapp)
     ? construirUrlWhatsapp(
@@ -51,228 +71,289 @@ export default function HomePage() {
     : null;
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      {/* Navegación superior */}
-      <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/90 backdrop-blur">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-1.5 px-3 py-3 sm:gap-2 sm:px-6 sm:py-3.5">
-          <Link
-            href="/"
-            className="flex shrink-0 items-center gap-1.5 font-extrabold tracking-tight text-slate-900 sm:gap-2"
-          >
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-600 text-xs text-white sm:h-8 sm:w-8 sm:rounded-xl sm:text-sm">
-              CW
-            </span>
-            <span className="whitespace-nowrap text-[13px] sm:text-lg">CatálogoWhatsApp</span>
-          </Link>
+    <div className="min-h-screen bg-canvas text-ink">
+      <a href="#contenido-principal" className="skip-link">
+        Ir al contenido principal
+      </a>
 
-          <nav className="flex shrink-0 items-center gap-1 sm:gap-3">
+      {/* Navegación superior */}
+      <header className="sticky top-0 z-20 border-b border-border-subtle bg-surface/95 backdrop-blur">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-2 px-3.5 py-2 sm:px-6">
+          <BrandMark href="/" size="responsive" />
+
+          <nav aria-label="Navegación principal" className="flex shrink-0 items-center gap-1 sm:gap-2">
             <Link
               href="/tienda/el-buen-sabor"
-              className="hidden whitespace-nowrap rounded-xl px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 sm:inline-block"
+              className="hidden min-h-11 items-center rounded-[10px] px-3 text-sm font-semibold text-ink-secondary transition-colors hover:bg-surface-subtle hover:text-ink sm:inline-flex"
             >
               Ver demo
             </Link>
-            <Link
-              href="/login"
-              className="whitespace-nowrap rounded-xl px-2 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 sm:px-3 sm:py-2 sm:text-sm"
-            >
-              Ingresar
-            </Link>
-            <Link
-              href="/registro"
-              className="whitespace-nowrap rounded-xl bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700 sm:px-3.5 sm:py-2 sm:text-sm"
-            >
-              Crear gratis
-            </Link>
+            {session ? (
+              <ButtonLink href={panelHref} variant="primary" size="sm" className="min-h-11">
+                {esSuperadmin ? 'Panel Admin' : 'Ir a mi panel'}
+              </ButtonLink>
+            ) : (
+              <>
+                <Link
+                  href="/login"
+                  className="inline-flex min-h-11 items-center rounded-[10px] px-2 text-xs font-semibold text-ink transition-colors hover:bg-surface-subtle sm:px-3 sm:text-sm"
+                >
+                  Ingresar
+                </Link>
+                <ButtonLink href="/registro" variant="primary" size="sm" className="min-h-11 px-2.5 sm:px-4">
+                  Crear gratis
+                </ButtonLink>
+              </>
+            )}
           </nav>
         </div>
       </header>
 
-      {/* Hero principal */}
-      <section className="mx-auto grid max-w-5xl items-center gap-10 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-12">
-        <div className="lg:col-span-7">
-          <span className="inline-flex items-center rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800 sm:text-sm">
-            14 días gratis · Sin tarjeta · Sin comisiones por venta
-          </span>
+      <main id="contenido-principal">
+        {/* Hero comercial */}
+        <section className="mx-auto grid max-w-5xl items-center gap-10 px-4 py-10 sm:px-6 sm:py-16 lg:grid-cols-12 lg:gap-12">
+          <div className="min-w-0 lg:col-span-7">
+            <Badge tone="brand">14 días gratis · Sin tarjeta · 0% comisiones</Badge>
 
-          <h1 className="mt-4 text-3xl font-extrabold leading-tight tracking-tight text-slate-900 sm:text-5xl">
-            Deja de responder precios todo el día. Recibe pedidos ordenados en tu WhatsApp.
-          </h1>
+            <h1 className="font-display mt-4 text-[32px] font-bold leading-[1.12] tracking-[-0.02em] text-ink sm:text-5xl">
+              Deja de responder precios todo el día. Recibe pedidos ordenados en tu WhatsApp.
+            </h1>
 
-          <p className="mt-4 text-base leading-relaxed text-slate-600 sm:text-lg">
-            Crea tu catálogo online desde tu celular en minutos, comparte un solo link en WhatsApp,
-            Instagram, TikTok o Facebook y sigue cobrando por <strong>Yape, Plin o efectivo</strong>{' '}
-            como ya trabajas hoy.
-          </p>
+            <p className="mt-4 text-base leading-relaxed text-ink-secondary sm:text-[17px]">
+              Publica tu catálogo digital desde tu celular en minutos, comparte un solo enlace o
+              código QR en WhatsApp, Instagram, TikTok o Facebook y sigue cobrando por{' '}
+              <strong className="font-semibold text-ink">Yape, Plin o efectivo</strong> como ya
+              trabajas hoy.
+            </p>
 
-          <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-            <Link
-              href="/registro"
-              className="rounded-2xl bg-emerald-600 px-5 py-3.5 text-center text-sm font-bold text-white shadow-md transition hover:bg-emerald-700 sm:whitespace-nowrap sm:text-base"
-            >
-              Crear mi catálogo gratis 14 días
-            </Link>
-            <Link
-              href="/tienda/el-buen-sabor"
-              className="rounded-2xl border border-slate-300 bg-white px-5 py-3.5 text-center text-sm font-bold text-slate-800 transition hover:bg-slate-50 sm:whitespace-nowrap sm:text-base"
-            >
-              Ver tienda demo en vivo
-            </Link>
-          </div>
-
-          <p className="mt-4 text-xs text-slate-500">
-            No necesitas página web, app móvil ni conocimientos técnicos.
-          </p>
-        </div>
-
-        {/* Vista previa del pedido que llega a WhatsApp */}
-        <div className="lg:col-span-5">
-          <div className="rounded-3xl bg-emerald-950 p-4 shadow-xl ring-1 ring-emerald-900">
-            <div className="flex items-center justify-between border-b border-emerald-800/80 pb-3 text-xs text-emerald-200">
-              <span className="font-semibold text-white">Así llega cada pedido a tu WhatsApp</span>
-              <span className="rounded-full bg-emerald-800 px-2 py-0.5 text-[11px] font-medium">
-                Ordenado
-              </span>
+            <div className="mt-7 flex flex-col gap-3 sm:flex-row">
+              <ButtonLink href="/registro" variant="primary" size="lg">
+                Crear mi catálogo gratis 14 días
+              </ButtonLink>
+              <ButtonLink href="/tienda/el-buen-sabor" variant="secondary" size="lg">
+                <span>Ver tienda demo en vivo</span>
+                <IconExternalLink className="h-4 w-4 text-ink-muted" />
+              </ButtonLink>
             </div>
 
-            <div className="mt-3 rounded-2xl rounded-tl-sm bg-emerald-100 p-4 text-xs leading-relaxed text-slate-900 shadow-sm sm:text-sm">
-              <p>
-                Hola <strong>Pollería El Buen Sabor</strong> 👋
-              </p>
-              <p>
-                Nuevo pedido <strong>PED-014</strong>
-              </p>
-              <p className="mt-2">
-                <strong>Cliente:</strong> María Pérez
-                <br />
-                <strong>Teléfono:</strong> +51987654321
-              </p>
-              <p className="mt-2">
-                <strong>Detalle:</strong>
-                <br />• 2x 1/4 Pollo a la Brasa — S/ 37.00
-                <br />• 1x Inca Kola 1.5L — S/ 9.50
-              </p>
-              <p className="mt-2 font-bold text-emerald-900">Total: S/ 46.50</p>
-              <p className="mt-1 text-slate-700">
-                <strong>Nota:</strong> Sin ají, pago por Yape
-              </p>
-            </div>
-
-            <div className="mt-3 flex items-center justify-between text-[11px] text-emerald-200">
-              <span>También queda guardado en tu panel</span>
-              <span>Código QR incluido</span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Cómo funciona */}
-      <section className="border-y border-slate-200 bg-white py-14">
-        <div className="mx-auto max-w-5xl px-4 sm:px-6">
-          <div className="text-center">
-            <h2 className="text-2xl font-extrabold text-slate-900 sm:text-3xl">
-              Pensado para vender rápido desde el celular
-            </h2>
-            <p className="mt-2 text-sm text-slate-600 sm:text-base">
-              Sin pasarelas complicadas ni configuraciones eternas.
+            <p className="mt-4 text-xs leading-relaxed text-ink-muted">
+              Sin instalar aplicaciones, sin pasarelas complicadas y sin conocimientos técnicos.
             </p>
           </div>
 
-          <div className="mt-8 grid gap-5 sm:grid-cols-3">
-            {PASOS.map((paso) => (
-              <div
-                key={paso.numero}
-                className="rounded-2xl bg-slate-50 p-5 ring-1 ring-slate-200/80"
-              >
-                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-600 text-sm font-extrabold text-white">
-                  {paso.numero}
-                </span>
-                <h3 className="mt-3 text-base font-bold text-slate-900">{paso.titulo}</h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-slate-600">{paso.descripcion}</p>
+          {/* Demostración realista del flujo: enlace de tienda -> mensaje ordenado en WhatsApp */}
+          <div className="min-w-0 lg:col-span-5">
+            <div className="surface-card overflow-hidden shadow-md">
+              <div className="flex items-center justify-between gap-2 border-b border-border-subtle bg-surface-subtle px-4 py-3">
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-bold text-ink">Pollería El Buen Sabor</p>
+                  <p className="truncate font-mono text-[11px] text-ink-muted">
+                    /tienda/el-buen-sabor
+                  </p>
+                </div>
+                <Badge tone="whatsapp" dot className="shrink-0 whitespace-nowrap">
+                  Pedido WhatsApp
+                </Badge>
               </div>
-            ))}
-          </div>
-        </div>
-      </section>
 
-      {/* Rubros y modelo simple */}
-      <section className="mx-auto max-w-5xl px-4 py-14 sm:px-6">
-        <div className="grid gap-8 lg:grid-cols-2 lg:items-center">
-          <div>
-            <h2 className="text-2xl font-extrabold text-slate-900 sm:text-3xl">
-              Ideal para negocios que ya venden por redes y WhatsApp
-            </h2>
-            <p className="mt-2 text-sm text-slate-600 sm:text-base">
-              Empieza en Perú con soles y Yape, y funciona en cualquier país de Latinoamérica
-              cambiando moneda y método de pago.
-            </p>
-            <div className="mt-5 flex flex-wrap gap-2">
-              {RUBROS.map((rubro) => (
-                <span
-                  key={rubro}
-                  className="rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 shadow-xs ring-1 ring-slate-200"
+              <div className="bg-canvas p-4">
+                <div className="rounded-[12px] rounded-tl-[4px] border border-whatsapp-border bg-whatsapp-soft p-4 text-[13px] leading-relaxed text-ink sm:text-sm">
+                  <p>
+                    Hola <strong>Pollería El Buen Sabor</strong>
+                  </p>
+                  <p>
+                    Nuevo pedido <strong className="font-mono">PED-014</strong>
+                  </p>
+                  <p className="mt-2.5 text-ink-secondary">
+                    <strong className="text-ink">Cliente:</strong> María Pérez
+                    <br />
+                    <strong className="text-ink">Teléfono:</strong>{' '}
+                    <span className="font-mono">+51987654321</span>
+                  </p>
+                  <div className="mt-2.5 border-t border-whatsapp-border/70 pt-2.5">
+                    <p className="font-semibold text-ink">Detalle:</p>
+                    <p className="tabular-nums mt-0.5 text-ink-secondary">
+                      • 2× 1/4 Pollo a la Brasa — S/ 37.00
+                      <br />• 1× Inca Kola 1.5L — S/ 9.50
+                    </p>
+                  </div>
+                  <p className="tabular-nums mt-2.5 font-bold text-whatsapp-hover">
+                    Total: S/ 46.50
+                  </p>
+                  <p className="mt-1 text-ink-secondary">
+                    <strong className="text-ink">Nota:</strong> Sin ají, pago por Yape
+                  </p>
+                </div>
+
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
+                  <span>Guardado automáticamente en tu panel</span>
+                  <span className="font-semibold text-ink-secondary">QR listo para imprimir</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Cómo funciona — recorrido numerado editorial sin 3 tarjetas repetitivas */}
+        <section className="border-y border-border-subtle bg-surface py-12 sm:py-16">
+          <div className="mx-auto max-w-5xl px-4 sm:px-6">
+            <div className="max-w-2xl">
+              <p className="text-xs font-bold uppercase tracking-wider text-brand">Cómo funciona</p>
+              <h2 className="font-display mt-2 text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+                Pensado para vender rápido desde el celular
+              </h2>
+              <p className="mt-2 text-sm leading-relaxed text-ink-secondary sm:text-base">
+                Sin aprender sistemas administrativos ni cambiar tu forma de atender clientes.
+              </p>
+            </div>
+
+            <ol className="mt-8 grid divide-y divide-border-subtle border-t border-border-subtle sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+              {PASOS.map((paso, idx) => (
+                <li
+                  key={paso.numero}
+                  className={`py-6 sm:py-7 ${
+                    idx === 0 ? 'sm:pr-7' : idx === 1 ? 'sm:px-7' : 'sm:pl-7'
+                  }`}
                 >
-                  {rubro}
-                </span>
+                  <span className="font-display tabular-nums text-2xl font-bold text-brand">
+                    {paso.numero}
+                  </span>
+                  <h3 className="font-display mt-2.5 text-lg font-bold text-ink">{paso.titulo}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-ink-secondary">
+                    {paso.descripcion}
+                  </p>
+                </li>
               ))}
-            </div>
+            </ol>
           </div>
+        </section>
 
-          <div className="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-200 sm:p-8">
-            <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">
-              Plan simple y transparente
-            </span>
-            <div className="mt-3 flex items-baseline gap-2">
-              <span className="text-3xl font-extrabold text-slate-900 sm:text-4xl">
-                {precioMensual}
-              </span>
-              <span className="text-sm font-medium text-slate-500">/ mes después de 14 días gratis</span>
+        {/* Rubros y plan simple */}
+        <section className="mx-auto max-w-5xl px-4 py-12 sm:px-6 sm:py-16">
+          <div className="grid gap-10 lg:grid-cols-12 lg:items-start">
+            <div className="min-w-0 lg:col-span-6">
+              <p className="text-xs font-bold uppercase tracking-wider text-brand">
+                Hecho para negocios reales
+              </p>
+              <h2 className="font-display mt-2 text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+                Ideal para comercios que ya venden por redes y WhatsApp
+              </h2>
+              <p className="mt-3 text-sm leading-relaxed text-ink-secondary sm:text-base">
+                Listo para operar en Perú con soles, Yape y Plin, y adaptable a otros países de
+                Latinoamérica cambiando moneda y métodos de pago desde tu panel.
+              </p>
+
+              <ul className="mt-6 flex flex-wrap gap-2">
+                {RUBROS.map((rubro) => (
+                  <li
+                    key={rubro}
+                    className="rounded-[8px] border border-border-subtle bg-surface px-3.5 py-2 text-xs font-semibold text-ink sm:text-sm"
+                  >
+                    {rubro}
+                  </li>
+                ))}
+              </ul>
             </div>
-            <p className="mt-2 text-sm text-slate-600">
-              Prueba 14 días sin compromiso ni tarjeta. Luego pagas una tarifa fija mensual por
-              mantener tu catálogo activo. <strong>Nunca cobramos comisión por tus ventas.</strong>
-            </p>
-            <ul className="mt-4 space-y-2 text-sm text-slate-700">
-              <li>✓ Catálogo propio con link y código QR descargable</li>
-              <li>✓ Productos, categorías y switch rápido de "agotado"</li>
-              <li>✓ Historial de pedidos y botón directo al WhatsApp del cliente</li>
-              <li>✓ Renovación sencilla por Yape, Plin o transferencia vía WhatsApp (sin cargos automáticos)</li>
-            </ul>
-            <Link
-              href="/registro"
-              className="mt-6 block w-full rounded-2xl bg-emerald-600 px-5 py-3.5 text-center text-base font-bold text-white shadow-sm hover:bg-emerald-700"
-            >
-              Empezar mis 14 días gratis
-            </Link>
-            {urlSoporte && (
-              <a
-                href={urlSoporte}
-                target="_blank"
-                rel="noreferrer"
-                className="mt-2.5 block w-full rounded-xl px-4 py-2 text-center text-xs font-semibold text-emerald-700 hover:bg-emerald-50"
-              >
-                ¿Tienes dudas? Escríbenos por WhatsApp ↗
-              </a>
-            )}
+
+            <div className="min-w-0 lg:col-span-6">
+              <div className="surface-card p-5 sm:p-8">
+                <Badge tone="brand">Plan único y transparente</Badge>
+                <dl className="mt-4 grid grid-cols-2 gap-4">
+                  <div className="row-span-2 grid grid-rows-subgrid gap-1">
+                    <dt className="text-sm font-semibold text-ink-secondary">Perú</dt>
+                    <dd className="text-sm text-ink-secondary">
+                      <strong className="font-display tabular-nums text-2xl font-bold text-ink sm:text-3xl">
+                        {precioMensual}
+                      </strong>
+                      {' / mes'}
+                    </dd>
+                  </div>
+                  <div className="row-span-2 grid grid-rows-subgrid gap-1">
+                    <dt className="text-sm font-semibold text-ink-secondary">Resto de Latinoamérica</dt>
+                    <dd className="text-sm text-ink-secondary">
+                      <strong className="font-display tabular-nums text-2xl font-bold text-ink sm:text-3xl">
+                        {precioInternacional}
+                      </strong>
+                      {' / mes'}
+                    </dd>
+                  </div>
+                </dl>
+
+                <p className="mt-2.5 text-sm leading-relaxed text-ink-secondary">
+                  Prueba 14 días sin tarjeta (hasta 50 productos). Luego pagas una tarifa fija
+                  mensual por mantener tu catálogo activo con hasta 500 productos.{' '}
+                  <strong className="font-semibold text-ink">
+                    Nunca cobramos comisión por tus ventas.
+                  </strong>
+                </p>
+
+                <ul className="mt-5 space-y-2.5 border-t border-border-subtle pt-5 text-sm text-ink">
+                  {[
+                    'Catálogo público propio con enlace y código QR descargable',
+                    'Productos con foto, categorías y switch rápido de agotado',
+                    'Historial de pedidos con código y acceso directo al WhatsApp del cliente',
+                    'Renovación por Yape o Plin en Perú. En otros países, coordínala por WhatsApp. Sin cargos automáticos.',
+                  ].map((item) => (
+                    <li key={item} className="flex items-start gap-2.5">
+                      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-success-bg text-success-ink">
+                        <IconCheck className="h-3.5 w-3.5" />
+                      </span>
+                      <span className="leading-snug text-ink-secondary">{item}</span>
+                    </li>
+                  ))}
+                </ul>
+
+                <div className="mt-6 space-y-2.5">
+                  <ButtonLink href="/registro" variant="primary" size="lg" fullWidth>
+                    Empezar mis 14 días gratis
+                  </ButtonLink>
+
+                  {urlSoporte && (
+                    <ButtonLink
+                      href={urlSoporte}
+                      external
+                      target="_blank"
+                      rel="noreferrer"
+                      variant="ghost"
+                      size="md"
+                      fullWidth
+                      className="text-whatsapp-hover hover:bg-whatsapp-soft"
+                    >
+                      <IconWhatsApp className="h-4 w-4 shrink-0" />
+                      <span>¿Tienes dudas? Escríbenos por WhatsApp</span>
+                    </ButtonLink>
+                  )}
+                </div>
+              </div>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      </main>
 
       {/* Footer */}
-      <footer className="border-t border-slate-200 bg-white py-8">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-4 text-xs text-slate-500 sm:px-6">
-          <p>
-            <strong className="text-slate-700">CatálogoWhatsApp</strong> — Tu catálogo online simple
-            para vender por WhatsApp.
-          </p>
-          <div className="flex flex-wrap items-center gap-4">
-            <Link href="/tienda/el-buen-sabor" className="hover:text-slate-900 hover:underline">
+      <footer className="border-t border-border-subtle bg-surface py-8">
+        <div className="mx-auto flex max-w-5xl flex-col justify-between gap-4 px-4 text-xs text-ink-muted sm:flex-row sm:items-center sm:px-6">
+          <div className="space-y-1">
+            <BrandMark href="/" size="sm" />
+            <p>Tu catálogo online simple para recibir pedidos ordenados por WhatsApp.</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-1 gap-y-1">
+            <Link
+              href="/tienda/el-buen-sabor"
+              className="inline-flex min-h-10 items-center rounded-[8px] px-2.5 font-medium text-ink-secondary hover:bg-surface-subtle hover:text-ink"
+            >
               Tienda demo
             </Link>
-            <Link href="/login" className="hover:text-slate-900 hover:underline">
+            <Link
+              href="/login"
+              className="inline-flex min-h-10 items-center rounded-[8px] px-2.5 font-medium text-ink-secondary hover:bg-surface-subtle hover:text-ink"
+            >
               Iniciar sesión
             </Link>
-            <Link href="/registro" className="hover:text-slate-900 hover:underline">
+            <Link
+              href="/registro"
+              className="inline-flex min-h-10 items-center rounded-[8px] px-2.5 font-medium text-ink-secondary hover:bg-surface-subtle hover:text-ink"
+            >
               Registrarse
             </Link>
             {urlSoporte && (
@@ -280,15 +361,21 @@ export default function HomePage() {
                 href={urlSoporte}
                 target="_blank"
                 rel="noreferrer"
-                className="hover:text-slate-900 hover:underline"
+                className="inline-flex min-h-10 items-center rounded-[8px] px-2.5 font-medium text-ink-secondary hover:bg-surface-subtle hover:text-ink"
               >
                 Soporte WhatsApp
               </a>
             )}
-            <Link href="/terminos" className="hover:text-slate-900 hover:underline">
+            <Link
+              href="/terminos"
+              className="inline-flex min-h-10 items-center rounded-[8px] px-2.5 font-medium text-ink-secondary hover:bg-surface-subtle hover:text-ink"
+            >
               Términos
             </Link>
-            <Link href="/privacidad" className="hover:text-slate-900 hover:underline">
+            <Link
+              href="/privacidad"
+              className="inline-flex min-h-10 items-center rounded-[8px] px-2.5 font-medium text-ink-secondary hover:bg-surface-subtle hover:text-ink"
+            >
               Privacidad
             </Link>
           </div>

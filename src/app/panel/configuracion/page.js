@@ -10,6 +10,9 @@ import {
 import { construirUrlWhatsapp } from '@/lib/whatsapp';
 import ConfiguracionForm from '@/components/panel/ConfiguracionForm';
 import CambiarPasswordCard from '@/components/panel/CambiarPasswordCard';
+import Badge from '@/components/ui/Badge';
+import { ButtonLink } from '@/components/ui/Button';
+import { IconWhatsApp } from '@/components/ui/Icons';
 
 export const dynamic = 'force-dynamic';
 
@@ -50,66 +53,83 @@ export default async function PanelConfiguracionPage() {
 
   const badgeEstado =
     resumen.estadoEfectivo === 'activo'
-      ? { texto: `Plan mensual activo · ${resumen.diasRestantes} d`, cls: 'bg-emerald-100 text-emerald-800' }
+      ? resumen.diasRestantes <= 5
+        ? { texto: `Por vencer · ${resumen.diasRestantes} d`, tone: 'warning' }
+        : { texto: `Plan activo · ${resumen.diasRestantes} d`, tone: 'success' }
       : resumen.estadoEfectivo === 'prueba'
-        ? { texto: `Prueba gratis · ${resumen.diasRestantes} d`, cls: 'bg-blue-100 text-blue-800' }
-        : { texto: 'Catálogo pausado', cls: 'bg-amber-100 text-amber-900' };
+        ? { texto: `Prueba gratis · ${resumen.diasRestantes} d`, tone: 'info' }
+        : { texto: 'Catálogo pausado', tone: 'warning' };
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">Configuración de tu tienda</h1>
-        <p className="text-xs text-slate-500">
-          Edita cómo ven los clientes tu catálogo, revisa tu plan y gestiona tu contraseña.
+        <h1 className="font-display text-2xl font-bold tracking-tight text-ink">
+          Configuración de tu tienda
+        </h1>
+        <p className="mt-0.5 text-sm text-ink-secondary">
+          Edita cómo ven los clientes tu catálogo, revisa tu suscripción y protege tu cuenta.
         </p>
       </div>
 
       {/* Tarjeta de estado del plan y cupo */}
-      <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
-        <div className="flex flex-wrap items-start justify-between gap-3">
+      <section className="surface-card p-5">
+        <div className="flex flex-col gap-3.5 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-base font-bold text-slate-900">Tu plan y suscripción</h2>
-              <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${badgeEstado.cls}`}>
+              <h2 className="font-display text-base font-bold text-ink">Tu plan y suscripción</h2>
+              <Badge tone={badgeEstado.tone} dot>
                 {badgeEstado.texto}
-              </span>
+              </Badge>
             </div>
-            <p className="mt-1 text-xs text-slate-600">
+            <p className="mt-1.5 text-sm leading-relaxed text-ink-secondary">
               {resumen.vigente
-                ? `Vigente hasta el ${formatearFechaLarga(resumen.venceEn)}. Renovación mensual: ${precioPlan}/mes sin comisiones por venta.`
-                : `Tu periodo venció el ${formatearFechaLarga(resumen.venceEn)}. Tus productos e historial siguen intactos.`}
+                ? `Vigente hasta el ${formatearFechaLarga(resumen.venceEn)}. Tarifa mensual: ${precioPlan}/mes sin comisiones por venta.`
+                : `Tu periodo venció el ${formatearFechaLarga(resumen.venceEn)}. Tus productos e historial siguen guardados.`}
             </p>
           </div>
 
           {urlRenovar && (
-            <a
+            <ButtonLink
               href={urlRenovar}
+              external
               target="_blank"
               rel="noreferrer"
-              className="shrink-0 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+              variant={resumen.vigente ? 'whatsapp' : 'warning'}
+              size="md"
+              className="w-full shrink-0 sm:w-auto"
             >
-              {resumen.estadoEfectivo === 'activo'
-                ? esPeru
-                  ? 'Renovar por Yape'
-                  : 'Renovar por WhatsApp'
-                : esPeru
-                  ? 'Activar por Yape'
-                  : 'Activar por WhatsApp'}
-            </a>
+              <IconWhatsApp className="h-4 w-4 shrink-0" />
+              <span>
+                {resumen.estadoEfectivo === 'activo'
+                  ? esPeru
+                    ? 'Renovar por Yape'
+                    : 'Renovar por WhatsApp'
+                  : esPeru
+                    ? 'Activar por Yape'
+                    : 'Activar por WhatsApp'}
+              </span>
+            </ButtonLink>
           )}
         </div>
 
-        <div className="mt-4">
-          <div className="flex items-center justify-between text-xs">
-            <span className="font-medium text-slate-600">Cupo de productos</span>
-            <span className="font-bold text-slate-900">
+        <div className="mt-4 border-t border-border-subtle pt-4">
+          <div className="flex items-center justify-between text-xs sm:text-sm">
+            <span className="font-medium text-ink-secondary">Cupo de productos</span>
+            <span className="tabular-nums font-bold text-ink">
               {totalProductos} / {limiteProductos}
             </span>
           </div>
-          <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-slate-100">
+          <div
+            role="progressbar"
+            aria-valuenow={totalProductos}
+            aria-valuemin={0}
+            aria-valuemax={limiteProductos}
+            aria-label="Cupo de productos utilizado"
+            className="mt-2 h-2 w-full overflow-hidden rounded-full bg-surface-subtle"
+          >
             <div
               className={`h-full rounded-full transition-all ${
-                porcentajeUso >= 90 ? 'bg-amber-500' : 'bg-emerald-600'
+                porcentajeUso >= 90 ? 'bg-warning-cta' : 'bg-brand'
               }`}
               style={{ width: `${porcentajeUso}%` }}
             />

@@ -1,5 +1,22 @@
 import { obtenerResumenVigencia } from '@/lib/plan';
 
+export function whereActivo(ahora) {
+  return { activo: true, plan: 'activo', suscripcionTerminaEn: { gt: ahora } };
+}
+
+export function wherePrueba(ahora) {
+  return { activo: true, plan: 'prueba', pruebaTerminaEn: { gt: ahora } };
+}
+
+export async function obtenerMetricasNegocios(db, ahora) {
+  const [total, activos, prueba] = await Promise.all([
+    db.negocio.count(),
+    db.negocio.count({ where: whereActivo(ahora) }),
+    db.negocio.count({ where: wherePrueba(ahora) }),
+  ]);
+  return { total, activos, prueba, vencidos: Math.max(0, total - activos - prueba) };
+}
+
 export const INCLUDE_NEGOCIO_ADMIN = {
   usuarios: {
     where: { rol: 'dueno' },

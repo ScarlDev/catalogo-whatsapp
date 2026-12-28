@@ -39,80 +39,87 @@ export default async function PanelLayout({ children }) {
     : null;
 
   return (
-    <div className="min-h-screen bg-slate-50 pb-28 sm:pb-10">
+    <div className="min-h-screen bg-canvas pb-24 sm:pb-12">
+      <a href="#contenido-panel" className="skip-link">
+        Ir al contenido del panel
+      </a>
+
       <PanelNav nombreNegocio={negocio.nombre} slug={negocio.slug} />
 
-      {/* Banner de vigencia: pausado, prueba gratis o renovación próxima */}
+      {/* Aviso de vigencia: prioritario si pausado/por vencer, compacto durante prueba gratis */}
       {!resumen.vigente ? (
-        <div className="border-b border-amber-200 bg-amber-50">
-          <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm text-amber-900">
-            <span>
+        <div role="alert" className="border-b border-warning-border bg-warning-bg">
+          <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-2.5 px-4 py-2.5 text-sm text-warning-ink sm:px-6">
+            <span className="leading-snug">
               <strong>Tu catálogo está pausado.</strong> Tus datos siguen guardados; renueva (
-              {precioPlan}/mes) {textoPago} para volver a recibir pedidos.
+              <span className="tabular-nums">{precioPlan}/mes</span>) {textoPago} para volver a
+              recibir pedidos.
             </span>
             {urlRenovarPlan ? (
               <a
                 href={urlRenovarPlan}
                 target="_blank"
                 rel="noreferrer"
-                className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700"
+                className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-[10px] bg-warning-cta px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-warning-cta-hover"
               >
                 Activar {textoPago}
               </a>
             ) : (
-              <span className="text-xs font-semibold text-amber-800">
+              <span className="text-xs font-semibold text-warning-ink">
                 Contacta a soporte para reactivar tu plan
               </span>
             )}
           </div>
         </div>
-      ) : resumen.estadoEfectivo === 'prueba' ? (
-        <div className="border-b border-emerald-200 bg-emerald-50">
-          <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-2 px-4 py-2 text-xs text-emerald-900 sm:text-sm">
-            <span>
-              Prueba gratis activa: te quedan{' '}
-              <strong>
-                {resumen.diasRestantes} {resumen.diasRestantes === 1 ? 'día' : 'días'}
-              </strong>{' '}
-              (luego {precioPlan}/mes).
-            </span>
-            {urlRenovarPlan && (
-              <a
-                href={urlRenovarPlan}
-                target="_blank"
-                rel="noreferrer"
-                className="rounded-lg bg-emerald-600 px-3 py-1 text-xs font-semibold text-white hover:bg-emerald-700"
-              >
-                Activar {textoPago}
-              </a>
-            )}
-          </div>
-        </div>
       ) : resumen.estadoEfectivo === 'activo' && resumen.diasRestantes <= 5 ? (
-        <div className="border-b border-sky-200 bg-sky-50">
-          <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-2 px-4 py-2 text-xs text-sky-900 sm:text-sm">
+        <div role="status" className="border-b border-warning-border bg-warning-bg">
+          <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-2 px-4 py-2 text-xs text-warning-ink sm:px-6 sm:text-sm">
             <span>
               Tu plan mensual vence en{' '}
-              <strong>
+              <strong className="tabular-nums">
                 {resumen.diasRestantes} {resumen.diasRestantes === 1 ? 'día' : 'días'}
               </strong>
-              . Renueva a tiempo para no pausar tu catálogo.
+              . Renueva a tiempo para no pausar tu tienda.
             </span>
             {urlRenovarPlan && (
               <a
                 href={urlRenovarPlan}
                 target="_blank"
                 rel="noreferrer"
-                className="rounded-lg bg-sky-600 px-3 py-1 text-xs font-semibold text-white hover:bg-sky-700"
+                className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-[10px] bg-warning-cta px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-warning-cta-hover"
               >
                 Renovar {textoPago}
               </a>
             )}
           </div>
         </div>
+      ) : resumen.estadoEfectivo === 'prueba' ? (
+        <div className="border-b border-border-subtle bg-surface-subtle">
+          <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-4 py-1.5 text-xs text-ink-secondary sm:px-6">
+            <span className="min-w-0 leading-snug">
+              <strong className="font-semibold text-ink">Prueba gratis:</strong>{' '}
+              <span className="tabular-nums">
+                {resumen.diasRestantes} {resumen.diasRestantes === 1 ? 'día' : 'días'}
+              </span>{' '}
+              restantes <span className="hidden sm:inline">(luego {precioPlan}/mes)</span>
+            </span>
+            {urlRenovarPlan && (
+              <a
+                href={urlRenovarPlan}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex min-h-10 shrink-0 items-center rounded-[8px] border border-brand-border bg-brand-soft px-3 py-1.5 text-xs font-semibold text-brand-hover transition-colors hover:bg-brand-border/40"
+              >
+                Activar {textoPago}
+              </a>
+            )}
+          </div>
+        </div>
       ) : null}
 
-      <main className="mx-auto max-w-4xl px-4 py-6">{children}</main>
+      <main id="contenido-panel" className="mx-auto max-w-4xl px-4 py-5 sm:px-6 sm:py-6">
+        {children}
+      </main>
     </div>
   );
 }

@@ -327,7 +327,10 @@ const precioSchema = z
     const limpio = String(val).replace(',', '.').trim();
     return Number(limpio);
   })
-  .refine((n) => Number.isFinite(n) && n >= 0 && n <= 999999.99, {
+  .refine((n) => n >= 0.01, {
+    message: 'Ingresa un precio mayor a 0 (ej. 18.50).',
+  })
+  .refine((n) => Number.isFinite(n) && n <= 999999.99, {
     message: 'Ingresa un precio válido (ej. 18.50).',
   })
   .transform((n) => n.toFixed(2));

@@ -148,10 +148,11 @@ export async function eliminarImagen(publicId, negocioIdEsperado) {
       formData.append('timestamp', String(timestamp));
       formData.append('signature', signature);
 
-      const res = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/destroy`, {
-        method: 'POST',
-        body: formData,
-      });
+    const res = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/destroy`, {
+      method: 'POST',
+      body: formData,
+      signal: AbortSignal.timeout(5000),
+    });
 
       return { ok: res.ok, proveedor: 'cloudinary' };
     }

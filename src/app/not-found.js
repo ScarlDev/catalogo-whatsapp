@@ -1,21 +1,27 @@
-import Link from 'next/link';
+import BrandMark from '@/components/ui/BrandMark';
+import { ButtonLink } from '@/components/ui/Button';
 
 export default function GlobalNotFound() {
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col items-center justify-center px-6 text-center">
-      <div className="rounded-2xl bg-white p-8 shadow-sm ring-1 ring-slate-200">
-        <p className="text-xs font-bold uppercase tracking-wide text-emerald-700">Error 404</p>
-        <h1 className="mt-2 text-2xl font-bold text-slate-900">Página no encontrada</h1>
-        <p className="mt-2 text-sm text-slate-600">
-          La dirección que buscas no existe o fue movida.
-        </p>
-        <Link
-          href="/"
-          className="mt-6 inline-block rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"
-        >
-          Volver al inicio
-        </Link>
-      </div>
-    </main>
+    <div className="flex min-h-screen flex-col bg-canvas">
+      <header className="border-b border-border-subtle bg-surface">
+        <div className="mx-auto flex max-w-lg items-center justify-center px-4 py-2.5">
+          <BrandMark href="/" size="sm" />
+        </div>
+      </header>
+
+      <main className="mx-auto flex w-full max-w-md flex-1 flex-col items-center justify-center px-5 py-10 text-center">
+        <div className="surface-card w-full p-7 sm:p-8">
+          <p className="text-xs font-bold uppercase tracking-wider text-brand">Error 404</p>
+          <h1 className="font-display mt-2 text-2xl font-bold text-ink">Página no encontrada</h1>
+          <p className="mt-2 text-sm leading-relaxed text-ink-secondary">
+            La dirección que buscas no existe o fue movida.
+          </p>
+          <ButtonLink href="/" variant="primary" size="md" fullWidth className="mt-6">
+            Volver al inicio
+          </ButtonLink>
+        </div>
+      </main>
+    </div>
   );
 }

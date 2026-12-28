@@ -3,6 +3,7 @@ import { notFound, redirect } from 'next/navigation';
 import prisma from '@/lib/prisma';
 import { obtenerSesionActual } from '@/lib/auth';
 import ProductoForm from '@/components/panel/ProductoForm';
+import { IconArrowLeft } from '@/components/ui/Icons';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,11 +33,14 @@ export default async function EditarProductoPage({ params }) {
       <div>
         <Link
           href="/panel/productos"
-          className="text-xs font-semibold text-emerald-700 hover:underline"
+          className="inline-flex min-h-10 items-center gap-1 rounded-[8px] px-1 text-sm font-semibold text-brand-hover hover:underline"
         >
-          ← Volver a productos
+          <IconArrowLeft className="h-4 w-4" />
+          <span>Volver a productos</span>
         </Link>
-        <h1 className="mt-1 text-2xl font-bold text-slate-900">Editar producto</h1>
+        <h1 className="font-display mt-1 text-2xl font-bold tracking-tight text-ink">
+          Editar producto
+        </h1>
       </div>
 
       <ProductoForm

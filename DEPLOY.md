@@ -119,7 +119,7 @@ curl -s https://tuapp.com/api/health
 
 Checklist rápido en tu navegador:
 - `https://tuapp.com` → Landing con tu precio real (`PRECIO_PLAN_MENSUAL`) y botón de soporte a tu WhatsApp.
-- `https://tuapp.com/tienda/el-buen-sabor` → Tienda demo con imágenes PNG cargando y vista previa al compartir en WhatsApp.
+- `https://tuapp.com/tienda/el-buen-sabor` → Tienda demo con fotos de productos JPG y logo PNG cargando, y vista previa al compartir en WhatsApp.
 - `https://tuapp.com/login` → Ingresa con tu `superadmin` para abrir `/admin`.
 - Crea una cuenta de prueba, sube una foto real (confirma Cloudinary) y prueba **"¿Olvidaste tu contraseña?"** (confirma entrega real vía Resend/SMTP y que el enlace apunte a `https://tuapp.com/...`).
 
