@@ -11,13 +11,14 @@ import EmptyState from '@/components/ui/EmptyState';
 import { FieldLabel, Input } from '@/components/ui/FormField';
 import { IconClose, IconExternalLink, IconSearch } from '@/components/ui/Icons';
 
-function formatearFechaCorta(iso) {
+function formatearFechaCorta(iso, horaLocal = true) {
   if (!iso) return '—';
   try {
     return new Intl.DateTimeFormat('es-PE', {
       day: '2-digit',
       month: 'short',
       year: 'numeric',
+      timeZone: horaLocal ? undefined : 'UTC',
     }).format(new Date(iso));
   } catch {
     return iso;
@@ -69,7 +70,12 @@ export default function AdminNegociosManager({
   const [slugConfirmado, setSlugConfirmado] = useState('');
   const [errorEliminar, setErrorEliminar] = useState('');
   const [revision, setRevision] = useState(0);
+  const [horaLocal, setHoraLocal] = useState(false);
   const revisionLista = useRef(0);
+
+  useEffect(() => {
+    setHoraLocal(true);
+  }, []);
 
   const requiereConsultaServidor =
     hasMoreInicial || metricasIniciales?.total > negociosIniciales.length;
@@ -446,11 +452,11 @@ export default function AdminNegociosManager({
                           <p>
                             Vence:{' '}
                             <strong className="font-semibold text-ink">
-                              {formatearFechaCorta(n.vigencia.venceEn)}
+                              {formatearFechaCorta(n.vigencia.venceEn, horaLocal)}
                             </strong>
                           </p>
                           <p className="mt-0.5 text-ink-muted">
-                            Alta: {formatearFechaCorta(n.createdAt)}
+                            Alta: {formatearFechaCorta(n.createdAt, horaLocal)}
                           </p>
                         </td>
 
@@ -579,9 +585,12 @@ export default function AdminNegociosManager({
                   </div>
 
                   <p className="tabular-nums mt-3 text-xs text-ink-muted">
-                    Alta: <strong className="text-ink">{formatearFechaCorta(n.createdAt)}</strong> ·
-                    Vence:{' '}
-                    <strong className="text-ink">{formatearFechaCorta(n.vigencia.venceEn)}</strong>
+                    Alta:{' '}
+                    <strong className="text-ink">{formatearFechaCorta(n.createdAt, horaLocal)}</strong>{' '}
+                    · Vence:{' '}
+                    <strong className="text-ink">
+                      {formatearFechaCorta(n.vigencia.venceEn, horaLocal)}
+                    </strong>
                   </p>
 
                   <div className="mt-3 grid grid-cols-2 gap-2 border-t border-border-subtle pt-3 sm:flex sm:flex-wrap">

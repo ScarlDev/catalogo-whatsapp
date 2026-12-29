@@ -15,10 +15,14 @@ import { IconCheck, IconExternalLink, IconWhatsApp } from '@/components/ui/Icons
 export const dynamic = 'force-dynamic';
 
 export const metadata = {
+  alternates: {
+    canonical: '/',
+  },
   openGraph: {
     title: 'CatálogoWhatsApp — Tu catálogo online con pedidos a WhatsApp',
     description:
       'Publica tus productos desde el celular y recibe pedidos ordenados por WhatsApp. Prueba 14 días gratis, sin tarjeta ni comisiones.',
+    url: '/',
     siteName: 'CatálogoWhatsApp',
     type: 'website',
   },

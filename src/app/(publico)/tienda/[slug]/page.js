@@ -54,12 +54,18 @@ export async function generateMetadata({ params }) {
   const imagenCandidata = negocio.logoUrl || negocio.productos[0]?.fotoUrl || null;
   const imagenOg = resolverUrlAbsoluta(imagenCandidata);
 
+  const rutaTienda = `/tienda/${slugLimpio}`;
+
   return {
     title: titulo,
     description: descripcion,
+    alternates: {
+      canonical: rutaTienda,
+    },
     openGraph: {
       title: titulo,
       description: descripcion,
+      url: rutaTienda,
       type: 'website',
       ...(imagenOg ? { images: [{ url: imagenOg, alt: negocio.nombre }] } : {}),
     },
