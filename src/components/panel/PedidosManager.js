@@ -21,7 +21,7 @@ const ESTADOS_META = {
   cancelado: { label: 'Cancelado', tone: 'danger' },
 };
 
-function formatearFecha(iso) {
+function formatearFecha(iso, horaLocal) {
   try {
     return new Intl.DateTimeFormat('es-PE', {
       day: '2-digit',
@@ -29,6 +29,7 @@ function formatearFecha(iso) {
       hour: '2-digit',
       minute: '2-digit',
       hour12: false,
+      timeZone: horaLocal ? undefined : 'UTC',
     }).format(new Date(iso));
   } catch {
     return iso;
@@ -66,6 +67,11 @@ export default function PedidosManager({
     Object.fromEntries(pedidosIniciales.slice(0, 3).map((p) => [p.id, true]))
   );
   const [actualizandoId, setActualizandoId] = useState(null);
+  const [horaLocal, setHoraLocal] = useState(false);
+
+  useEffect(() => {
+    setHoraLocal(true);
+  }, []);
 
   const requiereConsultaServidor = hasMoreInicial || conteos.todos > pedidosIniciales.length;
   const primerRender = useRef(true);
@@ -236,7 +242,7 @@ export default function PedidosManager({
         <div>
           <h1 className="font-display text-2xl font-bold tracking-tight text-ink">Pedidos</h1>
           <p className="mt-0.5 text-sm text-ink-secondary">
-            Cambia el estado y escribe al cliente en un toque.
+            Los pedidos se guardan antes de enviarse por WhatsApp. Confirma con el cliente antes de prepararlos.
           </p>
         </div>
         <Button
@@ -338,7 +344,13 @@ export default function PedidosManager({
                     <p className="tabular-nums mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-ink-muted">
                       <span className="font-mono">+{pedido.clienteTelefono}</span>
                       <span aria-hidden="true">·</span>
-                      <span className="whitespace-nowrap">{formatearFecha(pedido.createdAt)}</span>
+                      <time
+                        className="whitespace-nowrap"
+                        dateTime={pedido.createdAt}
+                        title={horaLocal ? 'Hora local de tu dispositivo' : 'Hora UTC'}
+                      >
+                        {formatearFecha(pedido.createdAt, horaLocal)}{!horaLocal && ' UTC'}
+                      </time>
                     </p>
                   </div>
 

@@ -40,6 +40,16 @@ export function getAppUrl(request = null) {
   return 'http://localhost:3000';
 }
 
+export function getPublicHttpsOrigin() {
+  try {
+    const url = new URL(getAppUrl());
+    if (url.protocol === 'https:' && url.href === `${url.origin}/`) return url.origin;
+  } catch {
+    // La configuración no es una URL válida.
+  }
+  return null;
+}
+
 export function getSoporteWhatsapp() {
   return leerEnvRuntime('SOPORTE_WHATSAPP', 'NEXT_PUBLIC_SOPORTE_WHATSAPP', '');
 }

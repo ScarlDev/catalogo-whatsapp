@@ -83,18 +83,19 @@ test('whatsapp.js valida teléfonos Perú (prefijo 9) y móviles Argentina (549)
   assert.equal(validarTelefonoWhatsapp('71234567', 'BO').valido, true);
 });
 
-test('mail.js rechaza envío silencioso en producción sin proveedor configurado', async () => {
-  const { enviarCorreoRecuperacion } = await import('../src/lib/mail.js');
+test('mail.js exige proveedor y remitente en producción aunque esté habilitada la consola', async () => {
+  const { correoConfigurado, enviarCorreoRecuperacion } = await import('../src/lib/mail.js');
   const prevNodeEnv = process.env.NODE_ENV;
   const prevResend = process.env.RESEND_API_KEY;
   const prevSmtp = process.env.SMTP_HOST;
   const prevAllow = process.env.ALLOW_CONSOLE_MAIL;
+  const prevFrom = process.env.MAIL_FROM;
 
   try {
     process.env.NODE_ENV = 'production';
     delete process.env.RESEND_API_KEY;
     delete process.env.SMTP_HOST;
-    delete process.env.ALLOW_CONSOLE_MAIL;
+    process.env.ALLOW_CONSOLE_MAIL = 'true';
 
     await assert.rejects(
       () =>
@@ -105,12 +106,44 @@ test('mail.js rechaza envío silencioso en producción sin proveedor configurado
         }),
       (err) => err?.code === 'MAIL_NOT_CONFIGURED'
     );
+    process.env.SMTP_HOST = 'smtp.example.net';
+    process.env.MAIL_FROM = 'CatálogoWhatsApp <no-reply@tuapp.com>';
+    assert.equal(correoConfigurado(), false);
+    process.env.MAIL_FROM = 'CatálogoWhatsApp <no-reply@catalogo.houseoconnection.dev>';
+    assert.equal(correoConfigurado(), true);
   } finally {
     process.env.NODE_ENV = prevNodeEnv;
     if (prevResend !== undefined) process.env.RESEND_API_KEY = prevResend;
     if (prevSmtp !== undefined) process.env.SMTP_HOST = prevSmtp;
     if (prevAllow !== undefined) process.env.ALLOW_CONSOLE_MAIL = prevAllow;
+    else delete process.env.ALLOW_CONSOLE_MAIL;
+    if (prevFrom !== undefined) process.env.MAIL_FROM = prevFrom;
+    else delete process.env.MAIL_FROM;
+    if (prevSmtp === undefined) delete process.env.SMTP_HOST;
   }
+});
+
+test('rate-limit usa la IP agregada por Heroku y no una cabecera de cliente', async (t) => {
+  const { obtenerIpCliente } = await import('../src/lib/rate-limit.js');
+  const headers = new Headers({
+    'x-real-ip': '192.0.2.1',
+    'x-forwarded-for': '198.51.100.1, 2001:db8::2',
+  });
+  const prevForwarded = process.env.TRUST_PROXY_FORWARDED_FOR;
+  const prevCloudflare = process.env.TRUST_CLOUDFLARE_IP;
+  t.after(() => {
+    if (prevForwarded === undefined) delete process.env.TRUST_PROXY_FORWARDED_FOR;
+    else process.env.TRUST_PROXY_FORWARDED_FOR = prevForwarded;
+    if (prevCloudflare === undefined) delete process.env.TRUST_CLOUDFLARE_IP;
+    else process.env.TRUST_CLOUDFLARE_IP = prevCloudflare;
+  });
+  delete process.env.TRUST_CLOUDFLARE_IP;
+  process.env.TRUST_PROXY_FORWARDED_FOR = 'true';
+  assert.equal(obtenerIpCliente({ headers }), '2001:db8::2');
+  headers.delete('x-forwarded-for');
+  assert.equal(obtenerIpCliente({ headers }), 'local');
+  process.env.TRUST_PROXY_FORWARDED_FOR = 'false';
+  assert.equal(obtenerIpCliente({ headers }), '192.0.2.1');
 });
 
 test('Build standalone incluye bcryptjs y no congela env de producción', () => {

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { construirUrlWhatsapp } from '@/lib/whatsapp';
 import { copiarTextoSeguro } from '@/lib/clipboard';
+import { crearPedidoPublicoSchemaPorPais, formatearErroresZod } from '@/lib/validators';
 import Alert from '@/components/ui/Alert';
 import Badge from '@/components/ui/Badge';
 import { Button, ButtonLink } from '@/components/ui/Button';
@@ -44,6 +45,7 @@ export default function CatalogoTienda({ negocio, categorias, productos }) {
   const [redirigiendoAuto, setRedirigiendoAuto] = useState(false);
   const [estadoCopia, setEstadoCopia] = useState(''); // '', 'ok', 'error'
   const redirectTimerRef = useRef(null);
+  const esquemaPedido = useMemo(() => crearPedidoPublicoSchemaPorPais(negocio.pais), [negocio.pais]);
 
   const mapaProductos = useMemo(
     () => new Map(productos.map((p) => [p.id, p])),
@@ -191,11 +193,36 @@ export default function CatalogoTienda({ negocio, categorias, productos }) {
     });
   }
 
+  function mostrarErroresCampo(errores, formulario) {
+    setErroresCampo(errores);
+    const primerCampo = Array.from(formulario.elements).find((campo) => errores[campo.name]);
+    if (primerCampo) requestAnimationFrame(() => primerCampo.focus());
+  }
+
   async function enviarPedido(e) {
     e.preventDefault();
     if (enviando || itemsCarrito.length === 0) return;
 
+    const formulario = e.currentTarget;
+    const payload = {
+      clienteNombre,
+      clienteTelefono,
+      notaCliente: notaCliente || null,
+      website,
+      items: itemsCarrito.map((item) => ({
+        productoId: item.producto.id,
+        cantidad: item.cantidad,
+      })),
+    };
     setErrorPedido('');
+    const validacion = esquemaPedido.safeParse(payload);
+    if (!validacion.success) {
+      const errores = formatearErroresZod(validacion.error);
+      mostrarErroresCampo(errores, formulario);
+      setErrorPedido(errores.items || errores.general || '');
+      return;
+    }
+
     setErroresCampo({});
     setEnviando(true);
 
@@ -203,22 +230,13 @@ export default function CatalogoTienda({ negocio, categorias, productos }) {
       const res = await fetch(`/api/publico/${encodeURIComponent(negocio.slug)}/pedidos`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          clienteNombre,
-          clienteTelefono,
-          notaCliente: notaCliente || null,
-          website,
-          items: itemsCarrito.map((i) => ({
-            productoId: i.producto.id,
-            cantidad: i.cantidad,
-          })),
-        }),
+        body: JSON.stringify(payload),
       });
 
       const data = await res.json();
       if (!res.ok) {
         setErrorPedido(data.error || 'No se pudo registrar tu pedido. Inténtalo nuevamente.');
-        if (data.errores) setErroresCampo(data.errores);
+        if (data.errores) mostrarErroresCampo(data.errores, formulario);
         return;
       }
 
@@ -275,7 +293,7 @@ export default function CatalogoTienda({ negocio, categorias, productos }) {
   const muestraYape = /yape/i.test(negocio.metodosPagoTexto || '');
 
   return (
-    <div className="min-h-screen bg-canvas pb-28">
+    <div className="flex min-h-screen flex-col bg-canvas">
       <a href="#catalogo-productos" className="skip-link">
         Ir al catálogo de productos
       </a>
@@ -425,7 +443,7 @@ export default function CatalogoTienda({ negocio, categorias, productos }) {
       </div>
 
       {/* Lista / grilla de productos */}
-      <main id="catalogo-productos" className="mx-auto max-w-5xl px-4 pt-5 sm:px-6">
+      <main id="catalogo-productos" className="mx-auto w-full max-w-5xl flex-1 px-4 pt-5 sm:px-6">
         {productos.length === 0 ? (
           <EmptyState
             title="Esta tienda aún no tiene productos publicados"
@@ -557,9 +575,9 @@ export default function CatalogoTienda({ negocio, categorias, productos }) {
         </footer>
       </main>
 
-      {/* Barra inferior fija del carrito */}
+      {/* La barra conserva su espacio en el flujo para dejar visible el pie al final. */}
       {totalUnidades > 0 && !drawerAbierto && !pedidoConfirmado && (
-        <div className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-border-subtle bg-surface/95 px-4 pt-3 shadow-[0_-4px_16px_rgb(28_25_23/0.08)] backdrop-blur">
+        <div className="pb-safe sticky bottom-0 z-30 border-t border-border-subtle bg-surface/95 px-4 pt-3 shadow-[0_-4px_16px_rgb(28_25_23/0.08)] backdrop-blur">
           <div className="mx-auto max-w-5xl">
             <button
               type="button"
@@ -694,7 +712,7 @@ export default function CatalogoTienda({ negocio, categorias, productos }) {
             </div>
 
             {/* Formulario del cliente */}
-            <form id="form-checkout-whatsapp" onSubmit={enviarPedido} className="space-y-3.5">
+            <form id="form-checkout-whatsapp" noValidate onSubmit={enviarPedido} className="space-y-3.5">
               {errorPedido && <Alert tone="danger">{errorPedido}</Alert>}
 
               {/* Campo honeypot oculto anti-bot */}
@@ -715,6 +733,7 @@ export default function CatalogoTienda({ negocio, categorias, productos }) {
                 </FieldLabel>
                 <Input
                   id="clienteNombre"
+                  name="clienteNombre"
                   type="text"
                   required
                   autoComplete="name"
@@ -739,6 +758,7 @@ export default function CatalogoTienda({ negocio, categorias, productos }) {
                 </FieldLabel>
                 <Input
                   id="clienteTelefono"
+                  name="clienteTelefono"
                   type="tel"
                   required
                   autoComplete="tel"
@@ -769,13 +789,22 @@ export default function CatalogoTienda({ negocio, categorias, productos }) {
                 <FieldLabel htmlFor="notaCliente">Dirección o nota (opcional)</FieldLabel>
                 <Textarea
                   id="notaCliente"
+                  name="notaCliente"
                   rows={2}
                   maxLength={300}
                   value={notaCliente}
-                  onChange={(e) => setNotaCliente(e.target.value)}
+                  onChange={(e) => {
+                    setNotaCliente(e.target.value);
+                    if (erroresCampo.notaCliente) {
+                      setErroresCampo((prev) => ({ ...prev, notaCliente: undefined }));
+                    }
+                  }}
                   placeholder="Ej. Av. Larco 123 · Sin ají · Pago con Yape"
+                  error={Boolean(erroresCampo.notaCliente)}
+                  aria-describedby={erroresCampo.notaCliente ? 'err-notaCliente' : undefined}
                   className="mt-1.5"
                 />
+                <FieldError id="err-notaCliente">{erroresCampo.notaCliente}</FieldError>
               </div>
             </form>
           </div>

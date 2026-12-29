@@ -10,11 +10,27 @@ function escaparHtml(texto) {
 }
 
 export function correoConfigurado() {
-  return Boolean(process.env.RESEND_API_KEY || process.env.SMTP_HOST);
+  const proveedor = process.env.RESEND_API_KEY?.trim() || process.env.SMTP_HOST?.trim();
+  if (!proveedor) return false;
+  if (process.env.NODE_ENV !== 'production') return true;
+
+  const from = process.env.MAIL_FROM?.trim() || '';
+  const direccion = from.match(/<([^<>]+)>$/)?.[1] || from;
+  const tieneDominio = /^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(direccion);
+  const usaEjemplo = /@(?:[^@]+\.)?(?:tuapp\.com|example\.(?:com|net|org))$|\.(?:local|localhost|test|example|invalid)$/i.test(direccion);
+  return tieneDominio && !usaEjemplo;
 }
 
 export async function enviarCorreoRecuperacion({ to, nombre, resetUrl }) {
-  const from = process.env.MAIL_FROM || 'CatálogoWhatsApp <no-reply@catalogowhatsapp.local>';
+  if (process.env.NODE_ENV === 'production' && !correoConfigurado()) {
+    const err = new Error('Configura un proveedor de correo y un MAIL_FROM real en producción.');
+    err.code = 'MAIL_NOT_CONFIGURED';
+    throw err;
+  }
+
+  const from = process.env.MAIL_FROM?.trim() || 'CatálogoWhatsApp <no-reply@catalogowhatsapp.local>';
+  const resendKey = process.env.RESEND_API_KEY?.trim();
+  const smtpHost = process.env.SMTP_HOST?.trim();
   const subject = 'Restablece tu contraseña — CatálogoWhatsApp';
   const nombreSeguro = escaparHtml(nombre);
   const urlSegura = escaparHtml(resetUrl);
@@ -44,31 +60,36 @@ export async function enviarCorreoRecuperacion({ to, nombre, resetUrl }) {
   `;
 
   // 1. Proveedor Resend por API HTTP
-  if (process.env.RESEND_API_KEY) {
+  if (resendKey) {
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
+      signal: AbortSignal.timeout(10000),
       headers: {
-        Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+        Authorization: `Bearer ${resendKey}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({ from, to, subject, text, html }),
     });
 
     if (!res.ok) {
-      const detalle = await res.text();
-      throw new Error(`Error enviando correo con Resend (${res.status}): ${detalle}`);
+      const error = new Error(`Error enviando correo con Resend (${res.status}).`);
+      error.status = res.status;
+      throw error;
     }
 
     return { proveedor: 'resend' };
   }
 
   // 2. Proveedor SMTP estándar (nodemailer)
-  if (process.env.SMTP_HOST) {
+  if (smtpHost) {
     const port = Number(process.env.SMTP_PORT || 587);
     const transporter = nodemailer.createTransport({
-      host: process.env.SMTP_HOST,
+      host: smtpHost,
       port,
       secure: port === 465,
+      connectionTimeout: 8000,
+      greetingTimeout: 8000,
+      socketTimeout: 10000,
       auth:
         process.env.SMTP_USER && process.env.SMTP_PASS
           ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS }
@@ -79,16 +100,7 @@ export async function enviarCorreoRecuperacion({ to, nombre, resetUrl }) {
     return { proveedor: 'smtp' };
   }
 
-  // 3. En producción, exigir proveedor real (nunca imprimir tokens secretos en logs ni responder 200 silencioso)
-  if (process.env.NODE_ENV === 'production' && process.env.ALLOW_CONSOLE_MAIL !== 'true') {
-    const err = new Error(
-      'Servicio de correo no configurado en producción (define RESEND_API_KEY o SMTP_HOST).'
-    );
-    err.code = 'MAIL_NOT_CONFIGURED';
-    throw err;
-  }
-
-  // 4. Fallback en desarrollo local
+  // Solo en desarrollo local.
   console.log('\n======================================================');
   console.log('[DESARROLLO] Enlace de recuperación de contraseña:');
   console.log(`Para: ${to}`);

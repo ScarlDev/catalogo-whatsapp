@@ -1,17 +1,17 @@
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { generarTokenRecuperacion, hashTokenRecuperacion } from '@/lib/auth';
 import { correoConfigurado, enviarCorreoRecuperacion } from '@/lib/mail';
 import { olvidePasswordSchema, formatearErroresZod } from '@/lib/validators';
 import { obtenerIpCliente, verificarRateLimit } from '@/lib/rate-limit';
-import { getAppUrl } from '@/lib/env';
+import { getAppUrl, getPublicHttpsOrigin } from '@/lib/env';
 
 export const dynamic = 'force-dynamic';
 
 const EXPIRACION_MS = 60 * 60 * 1000; // 60 minutos
 const VENTANA_RESET_MS = 15 * 60 * 1000; // 15 minutos
 const MENSAJE_GENERICO =
-  'Si el correo está registrado, enviamos un enlace para restablecer tu contraseña.';
+  'Si el correo está registrado, recibirás un enlace para restablecer tu contraseña.';
 
 export async function POST(request) {
   const ip = obtenerIpCliente(request);
@@ -63,12 +63,10 @@ export async function POST(request) {
     );
   }
 
-  if (
-    process.env.NODE_ENV === 'production' &&
-    process.env.ALLOW_CONSOLE_MAIL !== 'true' &&
-    !correoConfigurado()
-  ) {
-    console.error('Error de configuración en olvide-password: proveedor de correo no configurado.');
+  const esProduccion = process.env.NODE_ENV === 'production';
+  const appUrl = esProduccion ? getPublicHttpsOrigin() : getAppUrl();
+  if (esProduccion && (!correoConfigurado() || !appUrl)) {
+    console.error('Recuperación no disponible: revisa el correo y APP_URL en producción.');
     return NextResponse.json(
       {
         error:
@@ -78,13 +76,15 @@ export async function POST(request) {
     );
   }
 
-  try {
-    const usuario = await prisma.usuario.findUnique({
-      where: { email },
-      select: { id: true, nombre: true, email: true },
-    });
+  // Responde antes de consultar la cuenta o al proveedor para no distinguir correos por latencia.
+  after(async () => {
+    try {
+      const usuario = await prisma.usuario.findUnique({
+        where: { email },
+        select: { id: true, nombre: true, email: true },
+      });
+      if (!usuario) return;
 
-    if (usuario) {
       const rawToken = generarTokenRecuperacion();
       const tokenHash = hashTokenRecuperacion(rawToken);
       const ahora = new Date();
@@ -105,28 +105,21 @@ export async function POST(request) {
         }),
       ]);
 
-      const appUrl = getAppUrl(request);
       const resetUrl = `${appUrl}/restablecer-password?token=${encodeURIComponent(rawToken)}`;
 
-      try {
-        await enviarCorreoRecuperacion({
-          to: usuario.email,
-          nombre: usuario.nombre,
-          resetUrl,
-        });
-      } catch (mailError) {
-        // Registra el fallo pero mantiene respuesta uniforme para no revelar si el correo existe
-        console.error('Error enviando correo de recuperación:', mailError);
-      }
+      await enviarCorreoRecuperacion({
+        to: usuario.email,
+        nombre: usuario.nombre,
+        resetUrl,
+      });
+    } catch (error) {
+      // No imprimir datos de la cuenta ni el enlace en los logs.
+      console.error('No se pudo completar la solicitud de recuperación.', {
+        codigo: error?.code || error?.name,
+        estadoProveedor: error?.responseCode || error?.status,
+      });
     }
+  });
 
-    // Siempre respuesta genérica para no revelar si el correo existe
-    return NextResponse.json({ ok: true, message: MENSAJE_GENERICO });
-  } catch (error) {
-    console.error('Error en olvide-password:', error);
-    return NextResponse.json(
-      { error: 'No se pudo procesar la solicitud. Inténtalo nuevamente.' },
-      { status: 500 }
-    );
-  }
+  return NextResponse.json({ ok: true, message: MENSAJE_GENERICO });
 }

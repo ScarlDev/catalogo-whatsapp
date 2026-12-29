@@ -410,7 +410,9 @@ export function crearPedidoPublicoSchemaPorPais(pais = 'PE') {
       clienteTelefono: z
         .string({ required_error: 'Ingresa tu número de celular / WhatsApp.' })
         .trim()
-        .min(8, 'Ingresa un número de WhatsApp válido.'),
+        .min(1, 'Ingresa tu número de celular / WhatsApp.')
+        .min(8, 'Ingresa un número de WhatsApp válido.')
+        .regex(/^\+?[\d\s().-]+$/, 'Ingresa un número de WhatsApp válido.'),
       notaCliente: z
         .string()
         .trim()

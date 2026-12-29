@@ -86,6 +86,12 @@ export default async function PanelConfiguracionPage() {
                 ? `Vigente hasta el ${formatearFechaLarga(resumen.venceEn)}. Tarifa mensual: ${precioPlan}/mes sin comisiones por venta.`
                 : `Tu periodo venció el ${formatearFechaLarga(resumen.venceEn)}. Tus productos e historial siguen guardados.`}
             </p>
+            {urlRenovar && (
+              <p className="mt-1.5 text-sm leading-relaxed text-ink-secondary">
+                {esPeru ? 'Coordina tu pago por Yape o Plin con soporte.' : 'Consulta con soporte cómo pagar desde tu país.'}
+                {' '}Actualizamos tu plan después de verificar el pago.
+              </p>
+            )}
           </div>
 
           {urlRenovar && (

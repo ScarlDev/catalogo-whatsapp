@@ -121,7 +121,21 @@ Checklist rápido en tu navegador:
 - `https://tuapp.com` → Landing con tu precio real (`PRECIO_PLAN_MENSUAL`) y botón de soporte a tu WhatsApp.
 - `https://tuapp.com/tienda/el-buen-sabor` → Tienda demo con fotos de productos JPG y logo PNG cargando, y vista previa al compartir en WhatsApp.
 - `https://tuapp.com/login` → Ingresa con tu `superadmin` para abrir `/admin`.
-- Crea una cuenta de prueba, sube una foto real (confirma Cloudinary) y prueba **"¿Olvidaste tu contraseña?"** (confirma entrega real vía Resend/SMTP y que el enlace apunte a `https://tuapp.com/...`).
+- Con una cuenta de prueba y buzón propio, sube una foto y prueba **«¿Olvidaste tu contraseña?»**. Confirma que llega el correo, que el enlace apunta a tu dominio HTTPS y que puedes iniciar sesión con la nueva contraseña. Una respuesta genérica del formulario no confirma la entrega.
+- En `/admin`, valida la activación y extensión de un negocio de prueba después de verificar el pago por tu canal autorizado.
+
+### Producción en Heroku
+
+- En **Settings → Config Vars**, usa `APP_URL=https://catalogo.houseoconnection.dev` y `TRUST_PROXY_FORWARDED_FOR=true` para este despliegue. El router informa el protocolo público y agrega la IP que observa al final de `X-Forwarded-For`. En una VM detrás de Caddy deja `TRUST_PROXY_FORWARDED_FOR=false`; Caddy establece `X-Real-IP`. No habilites `TRUST_CLOUDFLARE_IP` si el origen sigue siendo accesible sin pasar por Cloudflare.
+- Configura `MAIL_FROM` con un remitente verificado y `RESEND_API_KEY` o `SMTP_*` según el proveedor. Verifica SPF/DKIM y elimina `ALLOW_CONSOLE_MAIL` si quedó de un despliegue anterior. `node scripts/check-prod-env.js` valida la configuración del proceso sin mostrar credenciales; la prueba de buzón confirma la entrega.
+- Después de desplegar, comprueba la redirección completa y los encabezados:
+
+  ```bash
+  curl -sSI 'http://catalogo.houseoconnection.dev/login?next=%2Fpanel'
+  # 308 y Location: https://catalogo.houseoconnection.dev/login?next=%2Fpanel
+  curl -sSI https://catalogo.houseoconnection.dev/login
+  # 200 con Strict-Transport-Security y Content-Security-Policy
+  ```
 
 ---
 

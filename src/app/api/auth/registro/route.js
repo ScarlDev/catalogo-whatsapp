@@ -86,6 +86,7 @@ export async function POST(request) {
           nombre: nombreNegocio,
           slug,
           whatsapp,
+          ...(pais === 'PE' ? {} : { metodosPagoTexto: null }),
           moneda,
           simboloMoneda,
           pais,

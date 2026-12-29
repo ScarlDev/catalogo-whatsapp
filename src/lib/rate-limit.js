@@ -1,3 +1,5 @@
+import { isIP } from 'node:net';
+
 const VENTANA_POR_DEFECTO_MS = 60 * 1000; // 1 minuto
 const MAX_ENTRADAS = 5000;
 
@@ -44,30 +46,21 @@ export function verificarRateLimit(
 
 /**
  * Extrae la IP real del cliente evitando bypass por headers X-Forwarded-For falsificados.
- * - En producción detrás de Caddy, Caddy fija `X-Real-IP` con `{remote_host}` (no falsificable).
- * - Solo se consulta `X-Forwarded-For` si `TRUST_PROXY_FORWARDED_FOR=true`, tomando el último hop.
+ * - Un origen protegido por Cloudflare puede confiar en la IP que fija Cloudflare.
+ * - Heroku agrega a la derecha la IP que observa; no debe aceptar `X-Real-IP` del cliente.
+ * - En la VM, Caddy sobrescribe `X-Real-IP` con `{remote_host}`.
  */
 export function obtenerIpCliente(request) {
-  const realIp = request.headers.get('x-real-ip')?.trim();
-  if (realIp) return realIp;
-
   if (process.env.TRUST_CLOUDFLARE_IP === 'true') {
     const cfIp = request.headers.get('cf-connecting-ip')?.trim();
-    if (cfIp) return cfIp;
+    return cfIp && isIP(cfIp) ? cfIp : 'local';
   }
 
   if (process.env.TRUST_PROXY_FORWARDED_FOR === 'true') {
-    const forwarded = request.headers.get('x-forwarded-for');
-    if (forwarded) {
-      const partes = forwarded
-        .split(',')
-        .map((p) => p.trim())
-        .filter(Boolean);
-      if (partes.length > 0) {
-        return partes[partes.length - 1];
-      }
-    }
+    const ip = request.headers.get('x-forwarded-for')?.split(',').at(-1)?.trim();
+    return ip && isIP(ip) ? ip : 'local';
   }
 
-  return 'local';
+  const realIp = request.headers.get('x-real-ip')?.trim();
+  return realIp && isIP(realIp) ? realIp : 'local';
 }

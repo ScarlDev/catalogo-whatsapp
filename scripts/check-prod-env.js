@@ -71,10 +71,17 @@ if (!authSecret || authSecret.length < 32) {
 
 // 3. APP_URL y dominio
 const appUrl = reqStr('APP_URL');
-if (!appUrl) {
-  errores.push('APP_URL está vacío (ej. https://tuapp.com).');
-} else if (!appUrl.startsWith('https://') || /localhost|127\.0\.0\.1|tuapp\.com/i.test(appUrl)) {
-  errores.push(`APP_URL debe ser tu dominio HTTPS real (recibido: ${appUrl}).`);
+const origen = URL.parse(appUrl);
+if (
+  !origen ||
+  origen.protocol !== 'https:' ||
+  origen.href !== `${origen.origin}/` ||
+  /localhost|127\.0\.0\.1|tuapp\.com/i.test(origen.hostname)
+) {
+  errores.push('APP_URL debe ser el origen HTTPS público, sin ruta, parámetros ni credenciales.');
+}
+if (reqStr('DYNO') && reqStr('TRUST_PROXY_FORWARDED_FOR') !== 'true') {
+  errores.push('En Heroku configura TRUST_PROXY_FORWARDED_FOR=true para separar los límites por IP.');
 }
 
 // 4. WhatsApp de soporte comercial
@@ -100,8 +107,11 @@ if ((!resend || resend.includes('xxxxxxxx')) && !smtpHost) {
   errores.push('Falta configurar correo real: define RESEND_API_KEY o SMTP_HOST.');
 }
 const mailFrom = reqStr('MAIL_FROM');
-if (!mailFrom || /tuapp\.com|local/i.test(mailFrom)) {
-  advertencias.push(`MAIL_FROM debería usar tu dominio verificado (actual: ${mailFrom || '(vacío)'}).`);
+if (!mailFrom || /tuapp\.com|\.(?:local|test|example|invalid)(?:>|$)/i.test(mailFrom)) {
+  errores.push('MAIL_FROM debe usar un remitente real de un dominio verificado en tu proveedor.');
+}
+if (reqStr('ALLOW_CONSOLE_MAIL') === 'true') {
+  errores.push('Elimina ALLOW_CONSOLE_MAIL=true de producción; el correo no puede usar la consola.');
 }
 
 // 7. Variables comerciales opcionales
