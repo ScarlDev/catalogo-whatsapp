@@ -44,6 +44,8 @@ export default function PedidosManager({
   simboloMoneda = 'S/',
   nombreNegocio = '',
   paisNegocio = 'PE',
+  yapeNumero = '',
+  yapeTitular = '',
 }) {
   const [pedidos, setPedidos] = useState(pedidosIniciales);
   const [conteos, setConteos] = useState(() => {
@@ -329,6 +331,25 @@ export default function PedidosManager({
               `Hola ${pedido.clienteNombre}, te escribimos de ${nombreNegocio} sobre tu pedido ${pedido.codigo} por ${simboloMoneda} ${pedido.total}.`,
               paisNegocio
             );
+            const urlWhatsappConfirmar = construirUrlWhatsapp(
+              pedido.clienteTelefono,
+              `Hola ${pedido.clienteNombre}, confirmamos tu pedido ${pedido.codigo} en ${nombreNegocio} por ${simboloMoneda} ${pedido.total}. ¡Ya lo estamos preparando!`,
+              paisNegocio
+            );
+            const urlWhatsappYape = yapeNumero
+              ? construirUrlWhatsapp(
+                  pedido.clienteTelefono,
+                  `Hola ${pedido.clienteNombre}, para tu pedido ${pedido.codigo} (${simboloMoneda} ${pedido.total}) puedes pagar por Yape o Plin al ${yapeNumero}${
+                    yapeTitular ? ` a nombre de ${yapeTitular}` : ''
+                  }. Envíanos tu captura por aquí cuando lo realices.`,
+                  paisNegocio
+                )
+              : null;
+            const urlWhatsappEnCamino = construirUrlWhatsapp(
+              pedido.clienteTelefono,
+              `Hola ${pedido.clienteNombre}, ¡tu pedido ${pedido.codigo} de ${nombreNegocio} ya está listo / salió en camino!`,
+              paisNegocio
+            );
 
             return (
               <article key={pedido.id} className="surface-card overflow-hidden p-4 sm:p-5">
@@ -338,6 +359,9 @@ export default function PedidosManager({
                       <span className="font-mono text-sm font-bold text-ink">{pedido.codigo}</span>
                       <Badge tone={meta.tone} dot>
                         {meta.label}
+                      </Badge>
+                      <Badge tone="neutral">
+                        {pedido.tipoEntrega === 'recojo' ? 'Recojo en local' : 'Delivery'}
                       </Badge>
                     </div>
                     <p className="mt-1.5 text-[15px] font-bold text-ink">{pedido.clienteNombre}</p>
@@ -382,6 +406,13 @@ export default function PedidosManager({
                   </div>
                 </div>
 
+                {pedido.direccionEntrega && (
+                  <p className="mt-3 rounded-[10px] bg-surface-subtle px-3 py-2 text-xs leading-relaxed text-ink-secondary">
+                    <strong className="font-semibold text-ink">Dirección:</strong>{' '}
+                    {pedido.direccionEntrega}
+                  </p>
+                )}
+
                 {pedido.notaCliente && (
                   <p className="mt-3 rounded-[10px] bg-surface-subtle px-3 py-2 text-xs leading-relaxed text-ink-secondary">
                     <strong className="font-semibold text-ink">Nota:</strong> {pedido.notaCliente}
@@ -401,12 +432,25 @@ export default function PedidosManager({
                           <span className="tabular-nums whitespace-nowrap text-ink-muted">
                             ({simboloMoneda} {d.precioUnitario})
                           </span>
+                          {d.opcionesTexto && (
+                            <span className="mt-0.5 block text-xs text-ink-secondary">
+                              {d.opcionesTexto}
+                            </span>
+                          )}
                         </span>
                         <span className="tabular-nums shrink-0 font-semibold text-ink">
                           {simboloMoneda} {d.subtotal}
                         </span>
                       </li>
                     ))}
+                    {Number(pedido.costoDelivery) > 0 && (
+                      <li className="flex items-baseline justify-between gap-3 py-2 text-xs text-ink-secondary sm:text-sm">
+                        <span>Costo de delivery</span>
+                        <span className="tabular-nums shrink-0 font-semibold text-ink">
+                          {simboloMoneda} {pedido.costoDelivery}
+                        </span>
+                      </li>
+                    )}
                   </ul>
                 )}
 
@@ -444,6 +488,38 @@ export default function PedidosManager({
                     <IconWhatsApp className="h-4 w-4 shrink-0" />
                     <span>Escribir por WhatsApp</span>
                   </ButtonLink>
+                </div>
+
+                <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] font-semibold text-ink-muted">
+                    Mensajes rápidos:
+                  </span>
+                  <a
+                    href={urlWhatsappConfirmar}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex min-h-9 items-center gap-1 rounded-full border border-whatsapp-border bg-whatsapp-soft px-3 py-1 text-xs font-semibold text-whatsapp-hover transition-colors hover:bg-whatsapp-border/35"
+                  >
+                    Confirmar pedido
+                  </a>
+                  {urlWhatsappYape && (
+                    <a
+                      href={urlWhatsappYape}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex min-h-9 items-center gap-1 rounded-full border border-whatsapp-border bg-whatsapp-soft px-3 py-1 text-xs font-semibold text-whatsapp-hover transition-colors hover:bg-whatsapp-border/35"
+                    >
+                      Enviar Yape / Plin
+                    </a>
+                  )}
+                  <a
+                    href={urlWhatsappEnCamino}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex min-h-9 items-center gap-1 rounded-full border border-whatsapp-border bg-whatsapp-soft px-3 py-1 text-xs font-semibold text-whatsapp-hover transition-colors hover:bg-whatsapp-border/35"
+                  >
+                    Listo / en camino
+                  </a>
                 </div>
               </article>
             );

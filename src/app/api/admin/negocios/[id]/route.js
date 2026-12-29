@@ -121,7 +121,7 @@ export async function DELETE(request, { params }) {
     const resultado = await prisma.$transaction(async (tx) => {
       const negocio = await tx.negocio.findUnique({
         where: { id },
-        select: { slug: true, logoPublicId: true },
+        select: { slug: true, logoPublicId: true, yapeQrPublicId: true },
       });
 
       if (!negocio) {
@@ -142,8 +142,13 @@ export async function DELETE(request, { params }) {
       const metricas = await obtenerMetricasNegocios(tx, new Date());
       return {
         metricas,
-        imagenes: [...new Set([negocio.logoPublicId, ...fotos.map((foto) => foto.fotoPublicId)])]
-          .filter(Boolean),
+        imagenes: [
+          ...new Set([
+            negocio.logoPublicId,
+            negocio.yapeQrPublicId,
+            ...fotos.map((foto) => foto.fotoPublicId),
+          ]),
+        ].filter(Boolean),
       };
     }, { isolationLevel: 'Serializable' });
 

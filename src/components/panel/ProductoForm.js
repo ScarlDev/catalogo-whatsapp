@@ -7,7 +7,51 @@ import Alert from '@/components/ui/Alert';
 import { Button, ButtonLink } from '@/components/ui/Button';
 import { FieldError, FieldLabel, Input, Select, Textarea } from '@/components/ui/FormField';
 import Switch from '@/components/ui/Switch';
-import { IconPlus } from '@/components/ui/Icons';
+import { IconPlus, IconTrash } from '@/components/ui/Icons';
+
+const PLANTILLAS_OPCIONES = [
+  {
+    etiqueta: '+ Presa (Pecho / Pierna)',
+    grupo: {
+      nombre: 'Elige tu presa',
+      obligatorio: true,
+      seleccionMultiple: false,
+      maxSelecciones: null,
+      opciones: [
+        { nombre: 'Pecho', precioExtra: '0.00' },
+        { nombre: 'Pierna', precioExtra: '0.00' },
+      ],
+    },
+  },
+  {
+    etiqueta: '+ Cremas',
+    grupo: {
+      nombre: 'Cremas',
+      obligatorio: false,
+      seleccionMultiple: true,
+      maxSelecciones: null,
+      opciones: [
+        { nombre: 'Ají pollero', precioExtra: '0.00' },
+        { nombre: 'Mayonesa', precioExtra: '0.00' },
+        { nombre: 'Ketchup', precioExtra: '0.00' },
+        { nombre: 'Sin cremas', precioExtra: '0.00' },
+      ],
+    },
+  },
+  {
+    etiqueta: '+ Adicionales',
+    grupo: {
+      nombre: 'Adicionales',
+      obligatorio: false,
+      seleccionMultiple: true,
+      maxSelecciones: null,
+      opciones: [
+        { nombre: 'Extra papas fritas', precioExtra: '5.00' },
+        { nombre: 'Porción de arroz chaufa', precioExtra: '6.00' },
+      ],
+    },
+  },
+];
 
 export default function ProductoForm({
   modo = 'crear',
@@ -26,6 +70,18 @@ export default function ProductoForm({
   const [categoriaId, setCategoriaId] = useState(productoInicial?.categoriaId || '');
   const [descripcion, setDescripcion] = useState(productoInicial?.descripcion || '');
   const [activo, setActivo] = useState(productoInicial?.activo ?? true);
+  const [gruposOpciones, setGruposOpciones] = useState(() =>
+    (productoInicial?.gruposOpciones || []).map((g) => ({
+      nombre: g.nombre || '',
+      obligatorio: Boolean(g.obligatorio),
+      seleccionMultiple: Boolean(g.seleccionMultiple),
+      maxSelecciones: g.maxSelecciones ?? '',
+      opciones: (g.opciones || []).map((o) => ({
+        nombre: o.nombre || '',
+        precioExtra: o.precioExtra ?? '0.00',
+      })),
+    }))
+  );
 
   // Creación rápida de categoría sin salir del formulario
   const [mostrandoNuevaCat, setMostrandoNuevaCat] = useState(false);
@@ -71,6 +127,64 @@ export default function ProductoForm({
     }
   }
 
+  function agregarPlantillaGrupo(plantilla) {
+    setGruposOpciones((prev) => [
+      ...prev,
+      {
+        ...plantilla,
+        maxSelecciones: plantilla.maxSelecciones ?? '',
+        opciones: plantilla.opciones.map((o) => ({ ...o })),
+      },
+    ]);
+  }
+
+  function agregarGrupoVacio() {
+    setGruposOpciones((prev) => [
+      ...prev,
+      {
+        nombre: '',
+        obligatorio: false,
+        seleccionMultiple: false,
+        maxSelecciones: '',
+        opciones: [{ nombre: '', precioExtra: '0.00' }],
+      },
+    ]);
+  }
+
+  function actualizarGrupo(idx, patch) {
+    setGruposOpciones((prev) => prev.map((g, i) => (i === idx ? { ...g, ...patch } : g)));
+  }
+
+  function eliminarGrupo(idx) {
+    setGruposOpciones((prev) => prev.filter((_, i) => i !== idx));
+  }
+
+  function agregarOpcion(gIdx) {
+    setGruposOpciones((prev) =>
+      prev.map((g, i) =>
+        i === gIdx ? { ...g, opciones: [...g.opciones, { nombre: '', precioExtra: '0.00' }] } : g
+      )
+    );
+  }
+
+  function actualizarOpcion(gIdx, oIdx, patch) {
+    setGruposOpciones((prev) =>
+      prev.map((g, i) =>
+        i === gIdx
+          ? { ...g, opciones: g.opciones.map((o, j) => (j === oIdx ? { ...o, ...patch } : o)) }
+          : g
+      )
+    );
+  }
+
+  function eliminarOpcion(gIdx, oIdx) {
+    setGruposOpciones((prev) =>
+      prev.map((g, i) =>
+        i === gIdx ? { ...g, opciones: g.opciones.filter((_, j) => j !== oIdx) } : g
+      )
+    );
+  }
+
   async function guardar({ agregarOtro = false } = {}) {
     setError('');
     setErroresCampo({});
@@ -95,6 +209,19 @@ export default function ProductoForm({
           categoriaId: categoriaId || null,
           descripcion: descripcion || null,
           activo,
+          gruposOpciones: gruposOpciones.map((g) => ({
+            nombre: g.nombre,
+            obligatorio: Boolean(g.obligatorio),
+            seleccionMultiple: Boolean(g.seleccionMultiple),
+            maxSelecciones:
+              g.seleccionMultiple && String(g.maxSelecciones).trim() !== ''
+                ? Number(g.maxSelecciones)
+                : null,
+            opciones: g.opciones.map((o) => ({
+              nombre: o.nombre,
+              precioExtra: o.precioExtra === '' ? '0.00' : o.precioExtra,
+            })),
+          })),
         }),
       });
 
@@ -112,6 +239,7 @@ export default function ProductoForm({
         setFotoPublicId(null);
         setDescripcion('');
         setActivo(true);
+        setGruposOpciones([]);
         setExitoToast(`"${data.producto.nombre}" guardado. Agrega el siguiente.`);
         router.refresh();
         setTimeout(() => nombreInputRef.current?.focus(), 50);
@@ -293,6 +421,143 @@ export default function ProductoForm({
             className="w-full"
           />
         </div>
+      </div>
+
+      {/* Opciones y adicionales del plato */}
+      <div className="surface-card space-y-4 p-5">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+            Opciones y adicionales (opcional)
+          </p>
+          <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
+            Permite que tus clientes elijan presa, cremas o adicionales antes de agregar el plato.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          {PLANTILLAS_OPCIONES.map((p) => (
+            <button
+              key={p.etiqueta}
+              type="button"
+              onClick={() => agregarPlantillaGrupo(p.grupo)}
+              className="inline-flex min-h-9 items-center rounded-full border border-brand-border bg-brand-soft px-3 py-1 text-xs font-semibold text-brand-hover transition-colors hover:bg-brand-border/40"
+            >
+              {p.etiqueta}
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={agregarGrupoVacio}
+            className="inline-flex min-h-9 items-center gap-1 rounded-full border border-border-control bg-surface px-3 py-1 text-xs font-semibold text-ink-secondary transition-colors hover:bg-surface-subtle hover:text-ink"
+          >
+            <IconPlus className="h-3.5 w-3.5" />
+            <span>Grupo personalizado</span>
+          </button>
+        </div>
+
+        {gruposOpciones.length > 0 && (
+          <div className="space-y-4">
+            {gruposOpciones.map((grupo, gIdx) => (
+              <div
+                key={gIdx}
+                className="space-y-3 rounded-[12px] border border-border-subtle bg-canvas p-4"
+              >
+                <div className="flex items-start gap-2">
+                  <div className="min-w-0 flex-1">
+                    <FieldLabel htmlFor={`grupo-nombre-${gIdx}`} required>
+                      Nombre del grupo
+                    </FieldLabel>
+                    <Input
+                      id={`grupo-nombre-${gIdx}`}
+                      type="text"
+                      required
+                      maxLength={60}
+                      value={grupo.nombre}
+                      onChange={(e) => actualizarGrupo(gIdx, { nombre: e.target.value })}
+                      placeholder="Ej. Elige tu presa, Cremas, Adicionales"
+                      className="mt-1"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => eliminarGrupo(gIdx)}
+                    aria-label="Eliminar grupo de opciones"
+                    className="mt-6 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] text-ink-muted transition-colors hover:bg-danger-bg hover:text-danger-ink"
+                  >
+                    <IconTrash className="h-4 w-4" />
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-4">
+                  <Switch
+                    checked={grupo.obligatorio}
+                    onChange={(v) => actualizarGrupo(gIdx, { obligatorio: v })}
+                    label="Obligatorio"
+                  />
+                  <Switch
+                    checked={grupo.seleccionMultiple}
+                    onChange={(v) => actualizarGrupo(gIdx, { seleccionMultiple: v })}
+                    label="Elegir varias"
+                  />
+                </div>
+
+                <div className="space-y-2 border-t border-border-subtle pt-3">
+                  <p className="text-xs font-semibold text-ink-secondary">
+                    Opciones (deja 0.00 si no tiene costo extra)
+                  </p>
+                  {grupo.opciones.map((op, oIdx) => (
+                    <div key={oIdx} className="flex items-center gap-2">
+                      <Input
+                        type="text"
+                        required
+                        maxLength={60}
+                        value={op.nombre}
+                        onChange={(e) => actualizarOpcion(gIdx, oIdx, { nombre: e.target.value })}
+                        placeholder="Ej. Pierna, Sin ají..."
+                        aria-label="Nombre de la opción"
+                        className="flex-1"
+                      />
+                      <div className="flex w-28 shrink-0 items-center rounded-[10px] border border-border-control bg-surface-subtle">
+                        <span className="px-2 text-xs font-bold text-ink-muted">
+                          +{simboloMoneda}
+                        </span>
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          value={op.precioExtra}
+                          onChange={(e) =>
+                            actualizarOpcion(gIdx, oIdx, { precioExtra: e.target.value })
+                          }
+                          placeholder="0.00"
+                          aria-label="Precio adicional"
+                          className="tabular-nums min-h-11 w-full rounded-r-[10px] bg-surface px-2 text-sm font-semibold text-ink focus:outline-none"
+                        />
+                      </div>
+                      {grupo.opciones.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => eliminarOpcion(gIdx, oIdx)}
+                          aria-label="Quitar opción"
+                          className="inline-flex h-11 w-10 shrink-0 items-center justify-center rounded-[8px] text-ink-muted hover:bg-danger-bg hover:text-danger-ink"
+                        >
+                          <IconTrash className="h-4 w-4" />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => agregarOpcion(gIdx)}
+                    className="inline-flex min-h-9 items-center gap-1 rounded-[8px] px-2 text-xs font-semibold text-brand-hover hover:bg-brand-soft"
+                  >
+                    <IconPlus className="h-3.5 w-3.5" />
+                    <span>Agregar otra opción</span>
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Acciones */}

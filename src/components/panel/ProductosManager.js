@@ -216,7 +216,7 @@ export default function ProductosManager({
           </p>
         </div>
 
-        <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             type="button"
             variant="secondary"
@@ -228,10 +228,18 @@ export default function ProductosManager({
             <span className="tabular-nums">Categorías ({categorias.length})</span>
           </Button>
           <ButtonLink
+            href="/panel/productos/importar"
+            variant="secondary"
+            size="md"
+            className="px-3 sm:px-4"
+          >
+            <span>Importar carta</span>
+          </ButtonLink>
+          <ButtonLink
             href="/panel/productos/nuevo"
             variant={!catalogoVigente || limiteAlcanzado ? 'warning' : 'primary'}
             size="md"
-            className="px-3 sm:px-4"
+            className="flex-1 px-3 sm:flex-initial sm:px-4"
           >
             <IconPlus className="h-4 w-4 shrink-0" />
             <span>Nuevo producto</span>

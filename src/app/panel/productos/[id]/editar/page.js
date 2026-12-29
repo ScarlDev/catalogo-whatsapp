@@ -16,6 +16,12 @@ export default async function EditarProductoPage({ params }) {
   const [producto, categorias] = await Promise.all([
     prisma.producto.findFirst({
       where: { id, negocioId: session.negocioId },
+      include: {
+        gruposOpciones: {
+          orderBy: { orden: 'asc' },
+          include: { opciones: { orderBy: { orden: 'asc' } } },
+        },
+      },
     }),
     prisma.categoria.findMany({
       where: { negocioId: session.negocioId },
@@ -54,6 +60,18 @@ export default async function EditarProductoPage({ params }) {
           categoriaId: producto.categoriaId,
           descripcion: producto.descripcion,
           activo: producto.activo,
+          gruposOpciones: (producto.gruposOpciones || []).map((g) => ({
+            id: g.id,
+            nombre: g.nombre,
+            obligatorio: g.obligatorio,
+            seleccionMultiple: g.seleccionMultiple,
+            maxSelecciones: g.maxSelecciones,
+            opciones: (g.opciones || []).map((o) => ({
+              id: o.id,
+              nombre: o.nombre,
+              precioExtra: Number(o.precioExtra).toFixed(2),
+            })),
+          })),
         }}
         categoriasIniciales={categorias}
         simboloMoneda={session.negocio.simboloMoneda}

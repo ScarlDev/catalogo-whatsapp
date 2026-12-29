@@ -46,7 +46,7 @@ export function esPublicIdDeNegocio(publicId, negocioId) {
 
   if (str.startsWith(`catalogo-whatsapp/${safeNegocioId}/`)) {
     const resto = str.slice(`catalogo-whatsapp/${safeNegocioId}/`.length);
-    return /^(productos|logos)\/[a-zA-Z0-9/_-]{1,180}$/.test(resto);
+    return /^(productos|logos|pagos)\/[a-zA-Z0-9/_-]{1,180}$/.test(resto);
   }
 
   return false;
@@ -222,6 +222,47 @@ export function crearActualizarNegocioSchema(paisActual = 'PE', negocioId = null
       logoPublicId: crearPublicIdOpcionalSchema(negocioId),
       descripcionCorta: z.string().trim().max(180, 'Máximo 180 caracteres.').nullable().optional(),
       metodosPagoTexto: z.string().trim().max(120, 'Máximo 120 caracteres.').nullable().optional(),
+      yapeNumero: z
+        .string()
+        .trim()
+        .max(30, 'Máximo 30 caracteres.')
+        .nullable()
+        .optional()
+        .transform((v) => (v === '' ? null : v)),
+      yapeTitular: z
+        .string()
+        .trim()
+        .max(80, 'Máximo 80 caracteres.')
+        .nullable()
+        .optional()
+        .transform((v) => (v === '' ? null : v)),
+      yapeQrUrl: crearUrlImagenOpcionalSchema(negocioId),
+      yapeQrPublicId: crearPublicIdOpcionalSchema(negocioId),
+      aceptaDelivery: z.boolean().optional(),
+      aceptaRecojo: z.boolean().optional(),
+      costoDelivery: z
+        .preprocess((val) => {
+          if (val === '' || val === null || val === undefined) return null;
+          if (typeof val === 'string') return Number(val.replace(',', '.'));
+          return Number(val);
+        }, z.number().finite().min(0, 'El costo de delivery no puede ser negativo.').max(9999, 'Costo de delivery demasiado alto.').nullable())
+        .optional()
+        .transform((v) => (v === undefined ? undefined : v === null ? null : v.toFixed(2))),
+      direccionLocal: z
+        .string()
+        .trim()
+        .max(180, 'Máximo 180 caracteres.')
+        .nullable()
+        .optional()
+        .transform((v) => (v === '' ? null : v)),
+      abiertoAhora: z.boolean().optional(),
+      horarioTexto: z
+        .string()
+        .trim()
+        .max(120, 'Máximo 120 caracteres.')
+        .nullable()
+        .optional()
+        .transform((v) => (v === '' ? null : v)),
       moneda: z.string().trim().toUpperCase().min(3).max(5).optional(),
       simboloMoneda: z.string().trim().min(1).max(5).optional(),
       pais: z.string().trim().toUpperCase().min(2).max(5).optional(),
@@ -266,6 +307,14 @@ export function crearActualizarNegocioSchema(paisActual = 'PE', negocioId = null
             message: resSlug.error,
           });
         }
+      }
+
+      if (data.aceptaDelivery === false && data.aceptaRecojo === false) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['aceptaDelivery'],
+          message: 'Debes habilitar al menos Delivery o Recojo en local.',
+        });
       }
 
       if (data.whatsapp !== undefined) {
@@ -335,6 +384,42 @@ const precioSchema = z
   })
   .transform((n) => n.toFixed(2));
 
+const opcionProductoSchema = z.object({
+  nombre: z
+    .string({ required_error: 'Ingresa el nombre de la opción.' })
+    .trim()
+    .min(1, 'Ingresa el nombre de la opción.')
+    .max(60, 'Máximo 60 caracteres.'),
+  precioExtra: z
+    .preprocess((val) => {
+      if (val === '' || val === null || val === undefined) return 0;
+      if (typeof val === 'string') return Number(val.replace(',', '.'));
+      return Number(val);
+    }, z.number().finite().min(0, 'El precio extra no puede ser negativo.').max(9999))
+    .transform((n) => n.toFixed(2)),
+});
+
+const grupoOpcionesSchema = z.object({
+  nombre: z
+    .string({ required_error: 'Ingresa el nombre del grupo.' })
+    .trim()
+    .min(1, 'Ingresa el nombre del grupo.')
+    .max(60, 'Máximo 60 caracteres.'),
+  obligatorio: z.boolean().optional().default(false),
+  seleccionMultiple: z.boolean().optional().default(false),
+  maxSelecciones: z
+    .preprocess((val) => {
+      if (val === '' || val === null || val === undefined) return null;
+      return Number(val);
+    }, z.number().int().min(1).max(20).nullable())
+    .optional()
+    .default(null),
+  opciones: z
+    .array(opcionProductoSchema)
+    .min(1, 'Cada grupo debe tener al menos una opción.')
+    .max(20, 'Máximo 20 opciones por grupo.'),
+});
+
 export function crearProductoSchemaPorNegocio(negocioId = null) {
   return z.object({
     nombre: z
@@ -360,6 +445,7 @@ export function crearProductoSchemaPorNegocio(negocioId = null) {
     fotoPublicId: crearPublicIdOpcionalSchema(negocioId).transform((v) => (v === undefined ? null : v)),
     activo: z.boolean().optional().default(true),
     orden: z.coerce.number().int().min(0).max(9999).optional().default(0),
+    gruposOpciones: z.array(grupoOpcionesSchema).max(10, 'Máximo 10 grupos de opciones.').optional().default([]),
   });
 }
 
@@ -386,6 +472,7 @@ export function actualizarProductoSchemaPorNegocio(negocioId = null) {
     fotoPublicId: crearPublicIdOpcionalSchema(negocioId),
     activo: z.boolean().optional(),
     orden: z.coerce.number().int().min(0).max(9999).optional(),
+    gruposOpciones: z.array(grupoOpcionesSchema).max(10, 'Máximo 10 grupos de opciones.').optional(),
   });
 }
 
@@ -420,6 +507,14 @@ export function crearPedidoPublicoSchemaPorPais(pais = 'PE') {
         .nullable()
         .optional()
         .transform((v) => (v === '' ? null : v ?? null)),
+      tipoEntrega: z.enum(['delivery', 'recojo']).optional(),
+      direccionEntrega: z
+        .string()
+        .trim()
+        .max(220, 'La dirección no puede superar los 220 caracteres.')
+        .nullable()
+        .optional()
+        .transform((v) => (v === '' ? null : v ?? null)),
       website: z.string().optional().default(''),
       items: z
         .array(
@@ -430,6 +525,7 @@ export function crearPedidoPublicoSchemaPorPais(pais = 'PE') {
               .int('La cantidad debe ser un número entero.')
               .min(1, 'La cantidad mínima es 1.')
               .max(99, 'La cantidad máxima por producto es 99.'),
+            opcionesIds: z.array(z.string().trim().min(1).max(64)).max(30).optional().default([]),
           })
         )
         .min(1, 'Agrega al menos un producto a tu pedido.')
@@ -446,22 +542,27 @@ export function crearPedidoPublicoSchemaPorPais(pais = 'PE') {
       }
     })
     .transform((data) => {
-      // Consolida ítems repetidos sumando cantidades (tope 99)
+      // Consolida ítems repetidos con las mismas opciones sumando cantidades (tope 99)
       const mapa = new Map();
       for (const item of data.items) {
-        const prev = mapa.get(item.productoId) || 0;
-        mapa.set(item.productoId, Math.min(99, prev + item.cantidad));
+        const opcionesUnicas = [...new Set(item.opcionesIds || [])].sort();
+        const clave = `${item.productoId}::${opcionesUnicas.join(',')}`;
+        const prev = mapa.get(clave);
+        mapa.set(clave, {
+          productoId: item.productoId,
+          opcionesIds: opcionesUnicas,
+          cantidad: Math.min(99, (prev?.cantidad || 0) + item.cantidad),
+        });
       }
 
       return {
         clienteNombre: data.clienteNombre,
         clienteTelefono: normalizarWhatsapp(data.clienteTelefono, pais),
         notaCliente: data.notaCliente,
+        tipoEntrega: data.tipoEntrega,
+        direccionEntrega: data.direccionEntrega,
         website: data.website || '',
-        items: Array.from(mapa.entries()).map(([productoId, cantidad]) => ({
-          productoId,
-          cantidad,
-        })),
+        items: Array.from(mapa.values()),
       };
     });
 }

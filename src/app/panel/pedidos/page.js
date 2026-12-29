@@ -41,12 +41,16 @@ export default async function PanelPedidosPage() {
     clienteNombre: p.clienteNombre,
     clienteTelefono: p.clienteTelefono,
     notaCliente: p.notaCliente,
+    tipoEntrega: p.tipoEntrega || 'delivery',
+    costoDelivery: Number(p.costoDelivery || 0).toFixed(2),
+    direccionEntrega: p.direccionEntrega || null,
     total: Number(p.total).toFixed(2),
     estado: p.estado,
     createdAt: p.createdAt.toISOString(),
     detalles: p.detalles.map((d) => ({
       id: d.id,
       nombreProducto: d.nombreProducto,
+      opcionesTexto: d.opcionesTexto || null,
       precioUnitario: Number(d.precioUnitario).toFixed(2),
       cantidad: d.cantidad,
       subtotal: Number(d.subtotal).toFixed(2),
@@ -62,6 +66,8 @@ export default async function PanelPedidosPage() {
       simboloMoneda={session.negocio.simboloMoneda}
       nombreNegocio={session.negocio.nombre}
       paisNegocio={session.negocio.pais}
+      yapeNumero={session.negocio.yapeNumero || ''}
+      yapeTitular={session.negocio.yapeTitular || ''}
     />
   );
 }

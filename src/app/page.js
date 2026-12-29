@@ -29,14 +29,14 @@ export const metadata = {
 };
 
 const RUBROS = [
-  'Pollerías y comida',
-  'Bodegas y minimarkets',
-  'Tiendas de ropa',
-  'Postres y pastelerías',
-  'Cosméticos y belleza',
-  'Ferreterías',
-  'Accesorios y regalos',
-  'Emprendimientos',
+  'Pollerías y brasas',
+  'Restaurantes y menús',
+  'Hamburguesas y fast food',
+  'Chifas y cevicherías',
+  'Pastelerías y postres',
+  'Dark kitchens y delivery',
+  'Cafeterías y juguerías',
+  'Bodegas y más rubros',
 ];
 
 const PASOS = [
@@ -120,14 +120,12 @@ export default async function HomePage() {
             <Badge tone="brand">14 días gratis · Sin tarjeta · 0% comisiones</Badge>
 
             <h1 className="font-display mt-4 text-[32px] font-bold leading-[1.12] tracking-[-0.02em] text-ink sm:text-5xl">
-              Deja de responder precios todo el día. Recibe pedidos ordenados en tu WhatsApp.
+              Tu carta digital con pedidos ordenados directo a tu WhatsApp.
             </h1>
 
             <p className="mt-4 text-base leading-relaxed text-ink-secondary sm:text-[17px]">
-              Publica tu catálogo digital desde tu celular en minutos, comparte un solo enlace o
-              código QR en WhatsApp, Instagram, TikTok o Facebook y sigue cobrando por{' '}
-              <strong className="font-semibold text-ink">Yape, Plin o efectivo</strong> como ya
-              trabajas hoy.
+              Ideal para <strong className="font-semibold text-ink">pollerías, restaurantes, pastelerías y delivery local</strong>. Tus clientes eligen presas, cremas, delivery o recojo y te envían el pedido listo con tu QR de{' '}
+              <strong className="font-semibold text-ink">Yape o Plin</strong>.
             </p>
 
             <div className="mt-7 flex flex-col gap-3 sm:flex-row">
@@ -293,10 +291,10 @@ export default async function HomePage() {
 
                 <ul className="mt-5 space-y-2.5 border-t border-border-subtle pt-5 text-sm text-ink">
                   {[
-                    'Catálogo público propio con enlace y código QR descargable',
-                    'Productos con foto, categorías y switch rápido de agotado',
-                    'Historial de pedidos con código y acceso directo al WhatsApp del cliente',
-                    'Renovación por Yape o Plin en Perú. En otros países, coordínala por WhatsApp. Sin cargos automáticos.',
+                    'Carta digital propia con enlace, código QR y botón rápido Abierto / Cerrado',
+                    'Opciones por plato (presas, cremas, adicionales) y delivery o recojo en local',
+                    'QR y número de Yape/Plin al confirmar + respuestas rápidas y resumen de caja',
+                    'Importador rápido de carta desde foto o texto, sin comisiones por tus ventas',
                   ].map((item) => (
                     <li key={item} className="flex items-start gap-2.5">
                       <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-success-bg text-success-ink">

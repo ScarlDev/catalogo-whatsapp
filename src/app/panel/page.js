@@ -5,23 +5,72 @@ import { obtenerSesionActual } from '@/lib/auth';
 import { construirUrlWhatsapp } from '@/lib/whatsapp';
 import { getAppUrl } from '@/lib/env';
 import CompartirTiendaCard from '@/components/panel/CompartirTiendaCard';
+import EstadoTiendaCard from '@/components/panel/EstadoTiendaCard';
 import { ButtonLink } from '@/components/ui/Button';
 import { IconCheck, IconExternalLink, IconPlus } from '@/components/ui/Icons';
 
 export const dynamic = 'force-dynamic';
+
+const OFFSET_HORAS_POR_PAIS = {
+  PE: -5,
+  CO: -5,
+  EC: -5,
+  MX: -6,
+  BO: -4,
+  CL: -3,
+  AR: -3,
+  US: -5,
+};
+
+function obtenerIniciosCaja(pais = 'PE', ahora = new Date()) {
+  const offsetHoras = OFFSET_HORAS_POR_PAIS[String(pais || 'PE').toUpperCase()] ?? -5;
+  const offsetMs = offsetHoras * 60 * 60 * 1000;
+  const local = new Date(ahora.getTime() + offsetMs);
+  const inicioHoyUtc = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate()) - offsetMs;
+  const inicioMesUtc = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), 1) - offsetMs;
+  return {
+    inicioHoy: new Date(inicioHoyUtc),
+    inicioMes: new Date(inicioMesUtc),
+  };
+}
 
 export default async function PanelHomePage() {
   const session = await obtenerSesionActual();
   if (!session || !session.negocio) redirect('/login?next=/panel');
 
   const { negocio, usuario } = session;
+  const { inicioHoy, inicioMes } = obtenerIniciosCaja(negocio.pais);
 
-  const [totalProductos, productosActivos, pedidosNuevos, totalPedidos] = await Promise.all([
-    prisma.producto.count({ where: { negocioId: negocio.id } }),
-    prisma.producto.count({ where: { negocioId: negocio.id, activo: true } }),
-    prisma.pedido.count({ where: { negocioId: negocio.id, estado: 'nuevo' } }),
-    prisma.pedido.count({ where: { negocioId: negocio.id } }),
-  ]);
+  const [totalProductos, productosActivos, pedidosNuevos, totalPedidos, cajaHoy, cajaMes] =
+    await Promise.all([
+      prisma.producto.count({ where: { negocioId: negocio.id } }),
+      prisma.producto.count({ where: { negocioId: negocio.id, activo: true } }),
+      prisma.pedido.count({ where: { negocioId: negocio.id, estado: 'nuevo' } }),
+      prisma.pedido.count({ where: { negocioId: negocio.id } }),
+      prisma.pedido.aggregate({
+        where: {
+          negocioId: negocio.id,
+          estado: { in: ['confirmado', 'entregado'] },
+          createdAt: { gte: inicioHoy },
+        },
+        _sum: { total: true },
+        _count: { _all: true },
+      }),
+      prisma.pedido.aggregate({
+        where: {
+          negocioId: negocio.id,
+          estado: { in: ['confirmado', 'entregado'] },
+          createdAt: { gte: inicioMes },
+        },
+        _sum: { total: true },
+        _count: { _all: true },
+      }),
+    ]);
+
+  const montoHoy = Number(cajaHoy._sum.total || 0).toFixed(2);
+  const pedidosCajaHoy = cajaHoy._count._all || 0;
+  const montoMes = Number(cajaMes._sum.total || 0).toFixed(2);
+  const pedidosCajaMes = cajaMes._count._all || 0;
 
   const urlProbarWhatsapp = construirUrlWhatsapp(
     negocio.whatsapp,
@@ -150,6 +199,12 @@ export default async function PanelHomePage() {
         </div>
       </div>
 
+      {/* Interruptor rápido Abierto / Cerrado para cocina y delivery */}
+      <EstadoTiendaCard
+        abiertoInicial={negocio.abiertoAhora}
+        horarioTexto={negocio.horarioTexto || ''}
+      />
+
       {/* Resumen operativo compacto sin tarjetas apretadas */}
       <section aria-label="Resumen de tu negocio" className="surface-card overflow-hidden">
         <div className="grid grid-cols-3 divide-x divide-border-subtle">
@@ -184,6 +239,43 @@ export default async function PanelHomePage() {
             <p className="text-xs font-medium leading-snug text-ink-muted">Total pedidos</p>
             <p className="tabular-nums font-display mt-2 text-2xl font-bold text-ink sm:text-3xl">
               {totalPedidos}
+            </p>
+          </Link>
+        </div>
+      </section>
+
+      {/* Resumen de caja (pedidos confirmados y entregados) */}
+      <section aria-label="Resumen de caja" className="surface-card overflow-hidden">
+        <div className="flex items-center justify-between gap-2 border-b border-border-subtle px-4 py-3 sm:px-5">
+          <h2 className="font-display text-sm font-bold text-ink">Resumen de caja</h2>
+          <span className="text-[11px] font-medium text-ink-muted">
+            Pedidos confirmados y entregados
+          </span>
+        </div>
+        <div className="grid grid-cols-2 divide-x divide-border-subtle">
+          <Link
+            href="/panel/pedidos"
+            className="flex flex-col justify-between px-4 py-3.5 transition-colors hover:bg-surface-subtle sm:px-5"
+          >
+            <p className="text-xs font-medium text-ink-muted">Ventas de hoy</p>
+            <p className="tabular-nums font-display mt-1.5 text-xl font-bold text-ink sm:text-2xl">
+              {negocio.simboloMoneda} {montoHoy}
+            </p>
+            <p className="tabular-nums mt-0.5 text-[11px] text-ink-muted">
+              {pedidosCajaHoy} {pedidosCajaHoy === 1 ? 'pedido' : 'pedidos'}
+            </p>
+          </Link>
+
+          <Link
+            href="/panel/pedidos"
+            className="flex flex-col justify-between px-4 py-3.5 transition-colors hover:bg-surface-subtle sm:px-5"
+          >
+            <p className="text-xs font-medium text-ink-muted">Ventas del mes</p>
+            <p className="tabular-nums font-display mt-1.5 text-xl font-bold text-ink sm:text-2xl">
+              {negocio.simboloMoneda} {montoMes}
+            </p>
+            <p className="tabular-nums mt-0.5 text-[11px] text-ink-muted">
+              {pedidosCajaMes} {pedidosCajaMes === 1 ? 'pedido' : 'pedidos'}
             </p>
           </Link>
         </div>

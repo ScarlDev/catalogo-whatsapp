@@ -6,6 +6,14 @@ import { eliminarImagen } from '@/lib/upload';
 
 export const dynamic = 'force-dynamic';
 
+const INCLUDE_PRODUCTO = {
+  categoria: { select: { id: true, nombre: true } },
+  gruposOpciones: {
+    orderBy: { orden: 'asc' },
+    include: { opciones: { orderBy: { orden: 'asc' } } },
+  },
+};
+
 function serializarProducto(p) {
   return {
     id: p.id,
@@ -18,6 +26,20 @@ function serializarProducto(p) {
     fotoPublicId: p.fotoPublicId,
     activo: p.activo,
     orden: p.orden,
+    gruposOpciones: (p.gruposOpciones || []).map((g) => ({
+      id: g.id,
+      nombre: g.nombre,
+      obligatorio: g.obligatorio,
+      seleccionMultiple: g.seleccionMultiple,
+      maxSelecciones: g.maxSelecciones,
+      orden: g.orden,
+      opciones: (g.opciones || []).map((o) => ({
+        id: o.id,
+        nombre: o.nombre,
+        precioExtra: Number(o.precioExtra).toFixed(2),
+        orden: o.orden,
+      })),
+    })),
     createdAt: p.createdAt,
     updatedAt: p.updatedAt,
   };
@@ -31,7 +53,7 @@ export async function GET(_request, { params }) {
 
   const producto = await prisma.producto.findFirst({
     where: { id, negocioId: session.negocioId },
-    include: { categoria: { select: { id: true, nombre: true } } },
+    include: INCLUDE_PRODUCTO,
   });
 
   if (!producto) {
@@ -92,10 +114,40 @@ export async function PATCH(request, { params }) {
     }
   }
 
-  const producto = await prisma.producto.update({
-    where: { id: existente.id },
-    data,
-    include: { categoria: { select: { id: true, nombre: true } } },
+  const { gruposOpciones, ...camposProducto } = data;
+
+  const producto = await prisma.$transaction(async (tx) => {
+    if (gruposOpciones !== undefined) {
+      await tx.grupoOpciones.deleteMany({ where: { productoId: existente.id } });
+    }
+
+    return tx.producto.update({
+      where: { id: existente.id },
+      data: {
+        ...camposProducto,
+        ...(gruposOpciones !== undefined && gruposOpciones.length > 0
+          ? {
+              gruposOpciones: {
+                create: gruposOpciones.map((g, gIdx) => ({
+                  nombre: g.nombre,
+                  obligatorio: Boolean(g.obligatorio),
+                  seleccionMultiple: Boolean(g.seleccionMultiple),
+                  maxSelecciones: g.seleccionMultiple ? g.maxSelecciones ?? null : null,
+                  orden: gIdx,
+                  opciones: {
+                    create: g.opciones.map((o, oIdx) => ({
+                      nombre: o.nombre,
+                      precioExtra: o.precioExtra,
+                      orden: oIdx,
+                    })),
+                  },
+                })),
+              },
+            }
+          : {}),
+      },
+      include: INCLUDE_PRODUCTO,
+    });
   });
 
   if (

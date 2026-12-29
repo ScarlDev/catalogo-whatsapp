@@ -92,6 +92,15 @@ export default async function TiendaPublicaPage({ params }) {
       logoUrl: true,
       descripcionCorta: true,
       metodosPagoTexto: true,
+      yapeNumero: true,
+      yapeTitular: true,
+      yapeQrUrl: true,
+      aceptaDelivery: true,
+      aceptaRecojo: true,
+      costoDelivery: true,
+      direccionLocal: true,
+      abiertoAhora: true,
+      horarioTexto: true,
       moneda: true,
       simboloMoneda: true,
       pais: true,
@@ -114,6 +123,24 @@ export default async function TiendaPublicaPage({ params }) {
           precio: true,
           fotoUrl: true,
           orden: true,
+          gruposOpciones: {
+            orderBy: { orden: 'asc' },
+            select: {
+              id: true,
+              nombre: true,
+              obligatorio: true,
+              seleccionMultiple: true,
+              maxSelecciones: true,
+              opciones: {
+                orderBy: { orden: 'asc' },
+                select: {
+                  id: true,
+                  nombre: true,
+                  precioExtra: true,
+                },
+              },
+            },
+          },
         },
       },
     },
@@ -166,6 +193,18 @@ export default async function TiendaPublicaPage({ params }) {
     logoUrl: negocio.logoUrl,
     descripcionCorta: negocio.descripcionCorta,
     metodosPagoTexto: negocio.metodosPagoTexto,
+    yapeNumero: negocio.yapeNumero,
+    yapeTitular: negocio.yapeTitular,
+    yapeQrUrl: negocio.yapeQrUrl,
+    aceptaDelivery: negocio.aceptaDelivery,
+    aceptaRecojo: negocio.aceptaRecojo,
+    costoDelivery:
+      negocio.costoDelivery !== null && negocio.costoDelivery !== undefined
+        ? Number(negocio.costoDelivery).toFixed(2)
+        : null,
+    direccionLocal: negocio.direccionLocal,
+    abiertoAhora: negocio.abiertoAhora,
+    horarioTexto: negocio.horarioTexto,
     moneda: negocio.moneda,
     simboloMoneda: negocio.simboloMoneda,
     pais: negocio.pais,
@@ -179,6 +218,18 @@ export default async function TiendaPublicaPage({ params }) {
     precio: Number(p.precio).toFixed(2),
     fotoUrl: p.fotoUrl,
     orden: p.orden,
+    gruposOpciones: (p.gruposOpciones || []).map((g) => ({
+      id: g.id,
+      nombre: g.nombre,
+      obligatorio: g.obligatorio,
+      seleccionMultiple: g.seleccionMultiple,
+      maxSelecciones: g.maxSelecciones,
+      opciones: (g.opciones || []).map((o) => ({
+        id: o.id,
+        nombre: o.nombre,
+        precioExtra: Number(o.precioExtra).toFixed(2),
+      })),
+    })),
   }));
 
   return (

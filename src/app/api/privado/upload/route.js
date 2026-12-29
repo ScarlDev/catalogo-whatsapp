@@ -69,7 +69,9 @@ export async function POST(request) {
   }
 
   const file = formData.get('file');
-  const tipo = formData.get('tipo') === 'logos' ? 'logos' : 'productos';
+  const tipoSolicitado = formData.get('tipo');
+  const tipo =
+    tipoSolicitado === 'logos' || tipoSolicitado === 'pagos' ? tipoSolicitado : 'productos';
 
   if (!file || typeof file.arrayBuffer !== 'function') {
     return NextResponse.json({ error: 'Debes seleccionar una imagen.' }, { status: 400 });
@@ -137,7 +139,10 @@ export async function DELETE(request) {
       select: { id: true },
     }),
     prisma.negocio.findFirst({
-      where: { id: session.negocioId, logoPublicId: publicId },
+      where: {
+        id: session.negocioId,
+        OR: [{ logoPublicId: publicId }, { yapeQrPublicId: publicId }],
+      },
       select: { id: true },
     }),
   ]);

@@ -34,6 +34,16 @@ model Negocio {
   logoPublicId         String?     @map("logo_public_id")
   descripcionCorta     String?     @map("descripcion_corta")
   metodosPagoTexto     String?     @default("Yape, Plin y efectivo") @map("metodos_pago_texto")
+  yapeNumero           String?     @map("yape_numero")
+  yapeTitular          String?     @map("yape_titular")
+  yapeQrUrl            String?     @map("yape_qr_url")
+  yapeQrPublicId       String?     @map("yape_qr_public_id")
+  aceptaDelivery       Boolean     @default(true) @map("acepta_delivery")
+  aceptaRecojo         Boolean     @default(true) @map("acepta_recojo")
+  costoDelivery        Decimal?    @db.Decimal(10, 2) @map("costo_delivery")
+  direccionLocal       String?     @map("direccion_local")
+  abiertoAhora         Boolean     @default(true) @map("abierto_ahora")
+  horarioTexto         String?     @map("horario_texto")
   moneda               String      @default("PEN")
   simboloMoneda        String      @default("S/") @map("simbolo_moneda")
   pais                 String      @default("PE")
@@ -115,6 +125,7 @@ model Producto {
 
   negocio        Negocio         @relation(fields: [negocioId], references: [id], onDelete: Cascade)
   categoria      Categoria?      @relation(fields: [categoriaId], references: [id], onDelete: SetNull)
+  gruposOpciones GrupoOpciones[]
   detallePedidos DetallePedido[]
 
   @@index([negocioId, activo, orden])
@@ -127,9 +138,12 @@ model Pedido {
   negocioId       String       @map("negocio_id")
   codigo          String
   clienteNombre   String       @map("cliente_nombre")
-  clienteTelefono String       @map("cliente_telefono")
-  notaCliente     String?      @map("nota_cliente")
-  total           Decimal      @db.Decimal(10, 2)
+  clienteTelefono  String       @map("cliente_telefono")
+  notaCliente      String?      @map("nota_cliente")
+  tipoEntrega      String       @default("delivery") @map("tipo_entrega")
+  costoDelivery    Decimal      @default(0) @db.Decimal(10, 2) @map("costo_delivery")
+  direccionEntrega String?      @map("direccion_entrega")
+  total            Decimal      @db.Decimal(10, 2)
   estado          EstadoPedido @default(nuevo)
   createdAt       DateTime     @default(now()) @map("created_at")
   updatedAt       DateTime     @updatedAt @map("updated_at")
@@ -148,6 +162,7 @@ model DetallePedido {
   pedidoId       String  @map("pedido_id")
   productoId     String? @map("producto_id")
   nombreProducto String  @map("nombre_producto")
+  opcionesTexto  String? @map("opciones_texto")
   precioUnitario Decimal @map("precio_unitario") @db.Decimal(10, 2)
   cantidad       Int
   subtotal       Decimal @db.Decimal(10, 2)
@@ -157,4 +172,33 @@ model DetallePedido {
 
   @@index([pedidoId])
   @@map("detalle_pedidos")
+}
+
+model GrupoOpciones {
+  id                String           @id @default(cuid())
+  productoId        String           @map("producto_id")
+  nombre            String
+  obligatorio       Boolean          @default(false)
+  seleccionMultiple Boolean          @default(false) @map("seleccion_multiple")
+  maxSelecciones    Int?             @map("max_selecciones")
+  orden             Int              @default(0)
+
+  producto Producto         @relation(fields: [productoId], references: [id], onDelete: Cascade)
+  opciones OpcionProducto[]
+
+  @@index([productoId, orden])
+  @@map("grupos_opciones")
+}
+
+model OpcionProducto {
+  id          String  @id @default(cuid())
+  grupoId     String  @map("grupo_id")
+  nombre      String
+  precioExtra Decimal @default(0) @map("precio_extra") @db.Decimal(10, 2)
+  orden       Int     @default(0)
+
+  grupo GrupoOpciones @relation(fields: [grupoId], references: [id], onDelete: Cascade)
+
+  @@index([grupoId, orden])
+  @@map("opciones_producto")
 }

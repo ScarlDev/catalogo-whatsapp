@@ -44,6 +44,24 @@ export async function GET(_request, { params }) {
       precio: true,
       fotoUrl: true,
       orden: true,
+      gruposOpciones: {
+        orderBy: { orden: 'asc' },
+        select: {
+          id: true,
+          nombre: true,
+          obligatorio: true,
+          seleccionMultiple: true,
+          maxSelecciones: true,
+          opciones: {
+            orderBy: { orden: 'asc' },
+            select: {
+              id: true,
+              nombre: true,
+              precioExtra: true,
+            },
+          },
+        },
+      },
     },
   });
 
@@ -56,6 +74,18 @@ export async function GET(_request, { params }) {
       precio: Number(p.precio).toFixed(2),
       fotoUrl: p.fotoUrl,
       orden: p.orden,
+      gruposOpciones: (p.gruposOpciones || []).map((g) => ({
+        id: g.id,
+        nombre: g.nombre,
+        obligatorio: g.obligatorio,
+        seleccionMultiple: g.seleccionMultiple,
+        maxSelecciones: g.maxSelecciones,
+        opciones: (g.opciones || []).map((o) => ({
+          id: o.id,
+          nombre: o.nombre,
+          precioExtra: Number(o.precioExtra).toFixed(2),
+        })),
+      })),
     })),
   });
 }

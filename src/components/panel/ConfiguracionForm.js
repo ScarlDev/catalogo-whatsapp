@@ -9,11 +9,13 @@ import Alert from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import {
   FieldError,
+  FieldHelp,
   FieldLabel,
   Input,
   Select,
   Textarea,
 } from '@/components/ui/FormField';
+import Switch from '@/components/ui/Switch';
 import { IconExternalLink } from '@/components/ui/Icons';
 
 export default function ConfiguracionForm({ negocioInicial }) {
@@ -26,6 +28,20 @@ export default function ConfiguracionForm({ negocioInicial }) {
   const [logoPublicId, setLogoPublicId] = useState(negocioInicial.logoPublicId || null);
   const [descripcionCorta, setDescripcionCorta] = useState(negocioInicial.descripcionCorta || '');
   const [metodosPagoTexto, setMetodosPagoTexto] = useState(negocioInicial.metodosPagoTexto || '');
+  const [yapeNumero, setYapeNumero] = useState(negocioInicial.yapeNumero || '');
+  const [yapeTitular, setYapeTitular] = useState(negocioInicial.yapeTitular || '');
+  const [yapeQrUrl, setYapeQrUrl] = useState(negocioInicial.yapeQrUrl || null);
+  const [yapeQrPublicId, setYapeQrPublicId] = useState(negocioInicial.yapeQrPublicId || null);
+  const [aceptaDelivery, setAceptaDelivery] = useState(negocioInicial.aceptaDelivery ?? true);
+  const [aceptaRecojo, setAceptaRecojo] = useState(negocioInicial.aceptaRecojo ?? true);
+  const [costoDelivery, setCostoDelivery] = useState(
+    negocioInicial.costoDelivery !== null && negocioInicial.costoDelivery !== undefined
+      ? String(Number(negocioInicial.costoDelivery).toFixed(2))
+      : ''
+  );
+  const [direccionLocal, setDireccionLocal] = useState(negocioInicial.direccionLocal || '');
+  const [abiertoAhora, setAbiertoAhora] = useState(negocioInicial.abiertoAhora ?? true);
+  const [horarioTexto, setHorarioTexto] = useState(negocioInicial.horarioTexto || '');
   const [moneda, setMoneda] = useState(negocioInicial.moneda || 'PEN');
   const [simboloMoneda, setSimboloMoneda] = useState(negocioInicial.simboloMoneda || 'S/');
   const [pais, setPais] = useState(negocioInicial.pais || 'PE');
@@ -100,6 +116,16 @@ export default function ConfiguracionForm({ negocioInicial }) {
           logoPublicId,
           descripcionCorta: descripcionCorta || null,
           metodosPagoTexto: metodosPagoTexto || null,
+          yapeNumero: yapeNumero || null,
+          yapeTitular: yapeTitular || null,
+          yapeQrUrl,
+          yapeQrPublicId,
+          aceptaDelivery,
+          aceptaRecojo,
+          costoDelivery: costoDelivery.trim() === '' ? null : costoDelivery,
+          direccionLocal: direccionLocal || null,
+          abiertoAhora,
+          horarioTexto: horarioTexto || null,
           moneda,
           simboloMoneda,
           pais,
@@ -301,6 +327,178 @@ export default function ConfiguracionForm({ negocioInicial }) {
             ))}
           </Select>
         </div>
+      </section>
+
+      <section className="surface-card space-y-4 p-5">
+        <div className="border-b border-border-subtle pb-3">
+          <h2 className="font-display text-base font-bold text-ink">
+            Datos de Yape / Plin (opcional)
+          </h2>
+          <p className="mt-0.5 text-xs text-ink-muted">
+            Si completas estos datos, tus clientes verán tu QR o número con botón de copiar apenas
+            confirmen su pedido para que te paguen más rápido.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <FieldLabel htmlFor="yapeNumero">Número de Yape o Plin</FieldLabel>
+            <Input
+              id="yapeNumero"
+              type="tel"
+              maxLength={30}
+              value={yapeNumero}
+              onChange={(e) => {
+                setYapeNumero(e.target.value);
+                if (erroresCampo.yapeNumero) {
+                  setErroresCampo((prev) => ({ ...prev, yapeNumero: undefined }));
+                }
+              }}
+              placeholder="Ej. 987 654 321"
+              error={Boolean(erroresCampo.yapeNumero)}
+              aria-describedby={erroresCampo.yapeNumero ? 'err-yapeNumero' : undefined}
+              className="mt-1.5"
+            />
+            <FieldError id="err-yapeNumero">{erroresCampo.yapeNumero}</FieldError>
+          </div>
+
+          <div>
+            <FieldLabel htmlFor="yapeTitular">Nombre del titular</FieldLabel>
+            <Input
+              id="yapeTitular"
+              type="text"
+              maxLength={80}
+              value={yapeTitular}
+              onChange={(e) => {
+                setYapeTitular(e.target.value);
+                if (erroresCampo.yapeTitular) {
+                  setErroresCampo((prev) => ({ ...prev, yapeTitular: undefined }));
+                }
+              }}
+              placeholder="Ej. Pollería El Buen Sabor"
+              error={Boolean(erroresCampo.yapeTitular)}
+              aria-describedby={erroresCampo.yapeTitular ? 'err-yapeTitular' : undefined}
+              className="mt-1.5"
+            />
+            <FieldError id="err-yapeTitular">{erroresCampo.yapeTitular}</FieldError>
+          </div>
+        </div>
+
+        <ImageUploader
+          valueUrl={yapeQrUrl}
+          onChange={({ url, publicId }) => {
+            setYapeQrUrl(url);
+            setYapeQrPublicId(publicId);
+          }}
+          tipo="pagos"
+          label="Imagen de tu código QR (Yape / Plin)"
+          compact
+        />
+      </section>
+
+      <section className="surface-card space-y-4 p-5">
+        <div className="border-b border-border-subtle pb-3">
+          <h2 className="font-display text-base font-bold text-ink">
+            Entregas y horario de atención
+          </h2>
+          <p className="mt-0.5 text-xs text-ink-muted">
+            Define cómo entregas tus pedidos y cuándo recibes órdenes en tu carta digital.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Switch
+            id="aceptaDelivery"
+            checked={aceptaDelivery}
+            onChange={(v) => {
+              setAceptaDelivery(v);
+              if (erroresCampo.aceptaDelivery) {
+                setErroresCampo((prev) => ({ ...prev, aceptaDelivery: undefined }));
+              }
+            }}
+            label="Aceptar Delivery"
+            description="Pide dirección al cliente y suma costo de envío si lo configuras."
+          />
+
+          <Switch
+            id="aceptaRecojo"
+            checked={aceptaRecojo}
+            onChange={(v) => {
+              setAceptaRecojo(v);
+              if (erroresCampo.aceptaDelivery) {
+                setErroresCampo((prev) => ({ ...prev, aceptaDelivery: undefined }));
+              }
+            }}
+            label="Aceptar Recojo en local"
+            description="Sin costo de envío; muestra la dirección de tu local."
+          />
+        </div>
+        <FieldError>{erroresCampo.aceptaDelivery}</FieldError>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <FieldLabel htmlFor="costoDelivery">
+              Costo fijo de delivery ({simboloMoneda}, opcional)
+            </FieldLabel>
+            <Input
+              id="costoDelivery"
+              type="number"
+              inputMode="decimal"
+              step="0.50"
+              min="0"
+              max="9999"
+              value={costoDelivery}
+              onChange={(e) => {
+                setCostoDelivery(e.target.value);
+                if (erroresCampo.costoDelivery) {
+                  setErroresCampo((prev) => ({ ...prev, costoDelivery: undefined }));
+                }
+              }}
+              placeholder="Ej. 5.00 (déjalo vacío si varía por zona)"
+              error={Boolean(erroresCampo.costoDelivery)}
+              className="mt-1.5"
+            />
+            {erroresCampo.costoDelivery ? (
+              <FieldError>{erroresCampo.costoDelivery}</FieldError>
+            ) : (
+              <FieldHelp>Si lo dejas vacío, el delivery se coordina por WhatsApp.</FieldHelp>
+            )}
+          </div>
+
+          <div>
+            <FieldLabel htmlFor="horarioTexto">Horario de atención (opcional)</FieldLabel>
+            <Input
+              id="horarioTexto"
+              type="text"
+              maxLength={120}
+              value={horarioTexto}
+              onChange={(e) => setHorarioTexto(e.target.value)}
+              placeholder="Ej. Lun–Dom 12:00 p.m. a 10:30 p.m."
+              className="mt-1.5"
+            />
+          </div>
+        </div>
+
+        <div>
+          <FieldLabel htmlFor="direccionLocal">Dirección de tu local (para recojo)</FieldLabel>
+          <Input
+            id="direccionLocal"
+            type="text"
+            maxLength={180}
+            value={direccionLocal}
+            onChange={(e) => setDireccionLocal(e.target.value)}
+            placeholder="Ej. Av. Larco 450, Miraflores (frente al parque)"
+            className="mt-1.5"
+          />
+        </div>
+
+        <Switch
+          id="abiertoAhora"
+          checked={abiertoAhora}
+          onChange={setAbiertoAhora}
+          label={abiertoAhora ? 'Local abierto (recibiendo pedidos)' : 'Local cerrado temporalmente'}
+          description="Si lo apagas, tus clientes podrán ver la carta pero no enviar pedidos."
+        />
 
         <div className="pt-2">
           <Button

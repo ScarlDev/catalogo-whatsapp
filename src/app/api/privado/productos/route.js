@@ -6,6 +6,14 @@ import { crearProductoSchemaPorNegocio, formatearErroresZod } from '@/lib/valida
 
 export const dynamic = 'force-dynamic';
 
+const INCLUDE_PRODUCTO = {
+  categoria: { select: { id: true, nombre: true } },
+  gruposOpciones: {
+    orderBy: { orden: 'asc' },
+    include: { opciones: { orderBy: { orden: 'asc' } } },
+  },
+};
+
 function serializarProducto(p) {
   return {
     id: p.id,
@@ -18,6 +26,20 @@ function serializarProducto(p) {
     fotoPublicId: p.fotoPublicId,
     activo: p.activo,
     orden: p.orden,
+    gruposOpciones: (p.gruposOpciones || []).map((g) => ({
+      id: g.id,
+      nombre: g.nombre,
+      obligatorio: g.obligatorio,
+      seleccionMultiple: g.seleccionMultiple,
+      maxSelecciones: g.maxSelecciones,
+      orden: g.orden,
+      opciones: (g.opciones || []).map((o) => ({
+        id: o.id,
+        nombre: o.nombre,
+        precioExtra: Number(o.precioExtra).toFixed(2),
+        orden: o.orden,
+      })),
+    })),
     createdAt: p.createdAt,
     updatedAt: p.updatedAt,
   };
@@ -53,9 +75,7 @@ export async function GET(request) {
   const productos = await prisma.producto.findMany({
     where,
     orderBy: [{ orden: 'asc' }, { createdAt: 'desc' }],
-    include: {
-      categoria: { select: { id: true, nombre: true } },
-    },
+    include: INCLUDE_PRODUCTO,
   });
 
   return NextResponse.json({
@@ -138,10 +158,28 @@ export async function POST(request) {
       fotoPublicId: data.fotoPublicId,
       activo: data.activo,
       orden: data.orden,
+      ...(data.gruposOpciones?.length
+        ? {
+            gruposOpciones: {
+              create: data.gruposOpciones.map((g, gIdx) => ({
+                nombre: g.nombre,
+                obligatorio: Boolean(g.obligatorio),
+                seleccionMultiple: Boolean(g.seleccionMultiple),
+                maxSelecciones: g.seleccionMultiple ? g.maxSelecciones ?? null : null,
+                orden: gIdx,
+                opciones: {
+                  create: g.opciones.map((o, oIdx) => ({
+                    nombre: o.nombre,
+                    precioExtra: o.precioExtra,
+                    orden: oIdx,
+                  })),
+                },
+              })),
+            },
+          }
+        : {}),
     },
-    include: {
-      categoria: { select: { id: true, nombre: true } },
-    },
+    include: INCLUDE_PRODUCTO,
   });
 
   return NextResponse.json({ producto: serializarProducto(producto) }, { status: 201 });

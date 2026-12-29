@@ -16,6 +16,16 @@ const SELECT_NEGOCIO = {
   logoPublicId: true,
   descripcionCorta: true,
   metodosPagoTexto: true,
+  yapeNumero: true,
+  yapeTitular: true,
+  yapeQrUrl: true,
+  yapeQrPublicId: true,
+  aceptaDelivery: true,
+  aceptaRecojo: true,
+  costoDelivery: true,
+  direccionLocal: true,
+  abiertoAhora: true,
+  horarioTexto: true,
   moneda: true,
   simboloMoneda: true,
   pais: true,
@@ -73,6 +83,7 @@ export async function PATCH(request) {
 
   const data = parsed.data;
   const logoPublicIdAnterior = session.negocio.logoPublicId || null;
+  const yapeQrPublicIdAnterior = session.negocio.yapeQrPublicId || null;
 
   try {
     if (data.slug && data.slug !== session.negocio.slug) {
@@ -104,6 +115,14 @@ export async function PATCH(request) {
       data.logoPublicId !== logoPublicIdAnterior
     ) {
       await eliminarImagen(logoPublicIdAnterior, session.negocioId);
+    }
+
+    if (
+      yapeQrPublicIdAnterior &&
+      data.yapeQrPublicId !== undefined &&
+      data.yapeQrPublicId !== yapeQrPublicIdAnterior
+    ) {
+      await eliminarImagen(yapeQrPublicIdAnterior, session.negocioId);
     }
 
     return NextResponse.json({ negocio: actualizado });

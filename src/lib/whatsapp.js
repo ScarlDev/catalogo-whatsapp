@@ -119,6 +119,9 @@ export function construirMensajePedidoWhatsapp({
   clienteNombre,
   clienteTelefono,
   notaCliente,
+  tipoEntrega = null,
+  direccionEntrega = null,
+  costoDelivery = null,
   simboloMoneda = 'S/',
   total,
   detalles = [],
@@ -128,7 +131,8 @@ export function construirMensajePedidoWhatsapp({
       item.nombreProducto.length > 50
         ? `${item.nombreProducto.slice(0, 47)}...`
         : item.nombreProducto;
-    return `• ${item.cantidad}x ${nombreCorto} — ${simboloMoneda} ${item.subtotal}`;
+    const extraOpciones = item.opcionesTexto ? ` (${item.opcionesTexto})` : '';
+    return `• ${item.cantidad}x ${nombreCorto}${extraOpciones} — ${simboloMoneda} ${item.subtotal}`;
   });
 
   const bloques = [
@@ -137,11 +141,24 @@ export function construirMensajePedidoWhatsapp({
     '',
     `*Cliente:* ${clienteNombre}`,
     `*Teléfono:* +${clienteTelefono}`,
-    '*Detalle:*',
-    ...lineasDetalle,
-    '',
-    `*Total: ${simboloMoneda} ${total}*`,
   ];
+
+  if (tipoEntrega === 'recojo') {
+    bloques.push('*Entrega:* Recojo en local');
+  } else if (tipoEntrega === 'delivery') {
+    bloques.push('*Entrega:* Delivery');
+    if (direccionEntrega) {
+      bloques.push(`*Dirección:* ${direccionEntrega}`);
+    }
+  }
+
+  bloques.push('*Detalle:*', ...lineasDetalle);
+
+  if (tipoEntrega === 'delivery' && Number(costoDelivery) > 0) {
+    bloques.push(`*Delivery:* ${simboloMoneda} ${Number(costoDelivery).toFixed(2)}`);
+  }
+
+  bloques.push('', `*Total: ${simboloMoneda} ${total}*`);
 
   if (notaCliente) {
     bloques.push(`*Nota:* ${notaCliente}`);
