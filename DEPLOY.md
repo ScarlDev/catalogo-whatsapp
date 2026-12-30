@@ -128,14 +128,43 @@ Checklist rápido en tu navegador:
 
 - En **Settings → Config Vars**, usa `APP_URL=https://catalogo.houseoconnection.dev` y `TRUST_PROXY_FORWARDED_FOR=true` para este despliegue. El router informa el protocolo público y agrega la IP que observa al final de `X-Forwarded-For`. En una VM detrás de Caddy deja `TRUST_PROXY_FORWARDED_FOR=false`; Caddy establece `X-Real-IP`. No habilites `TRUST_CLOUDFLARE_IP` si el origen sigue siendo accesible sin pasar por Cloudflare.
 - Configura `MAIL_FROM` con un remitente verificado y `RESEND_API_KEY` o `SMTP_*` según el proveedor. Verifica SPF/DKIM y elimina `ALLOW_CONSOLE_MAIL` si quedó de un despliegue anterior. `node scripts/check-prod-env.js` valida la configuración del proceso sin mostrar credenciales; la prueba de buzón confirma la entrega.
-- Después de desplegar, comprueba la redirección completa y los encabezados:
 
-  ```bash
-  curl -sSI 'http://catalogo.houseoconnection.dev/login?next=%2Fpanel'
-  # 308 y Location: https://catalogo.houseoconnection.dev/login?next=%2Fpanel
-  curl -sSI https://catalogo.houseoconnection.dev/login
-  # 200 con Strict-Transport-Security y Content-Security-Policy
-  ```
+#### Migraciones en la fase de release
+
+Conserva el método de despliegue de la app:
+
+- **Buildpack de Node:** `Procfile` ejecuta `npm run db:deploy` en la fase de release. Prisma CLI es una dependencia de producción y permanece disponible después de podar las dependencias de desarrollo.
+- **Docker construido por Heroku desde Git:** `heroku.yml` ejecuta `prisma migrate deploy` con la imagen `web`. La imagen contiene la CLI y las migraciones de ese release.
+- **Heroku Container Registry:** en el pipeline existente, construye también el target `heroku-release` del mismo `Dockerfile` y commit, publícalo como `registry.heroku.com/$HEROKU_APP/release` y promueve ambas imágenes juntas con `heroku container:release web release --app "$HEROKU_APP"`.
+
+Para recuperar un release anterior ya activo, identifica primero la app y el Heroku Postgres asociado a `DATABASE_URL`. Confirma un respaldo recuperable y revisa `prisma migrate status` en un dyno puntual del release afectado. Si hay migraciones pendientes y el historial es consistente, ejecuta `prisma migrate deploy` en ese dyno. Si la CLI no está disponible en el release activo, usa el artefacto que incluye las migraciones y la fase de release. Si hay una migración fallida o faltan columnas pese a que Prisma indica que el historial está al día, revisa los logs y el esquema antes de volver a ejecutar.
+
+Comprueba al terminar que `prisma migrate status` ya no reporta migraciones pendientes y revisa los logs de Heroku durante las nuevas solicitudes. Si la fase de release falla, Heroku conserva el release web anterior; eso **no revierte** los cambios de esquema que ya se hayan aplicado.
+
+#### Smoke test después de cada despliegue
+
+Ejecuta desde el repositorio, una vez disponible el nuevo release:
+
+```bash
+npm run smoke:prod -- https://catalogo.houseoconnection.dev
+```
+
+Solo hace solicitudes `GET`. Comprueba que la demo renderice su catálogo, que sus dos API respondan con un negocio vigente y productos, y que `/tienda/tienda-inexistente-qa-prod` devuelva HTTP `404`. Si `/api/health` responde `200` pero falla cualquiera de estas rutas, el comando igualmente termina con código distinto de cero.
+
+Antes de abrir ventas o habilitar tráfico, completa la pasada en producción:
+
+1. En escritorio y a 375 px, prueba la búsqueda, los filtros, la persistencia del carrito al recargar y la validación del formulario en la demo. No envíes el pedido en la demo.
+2. Registra una cuenta `qa-prod-` con buzón y WhatsApp controlados. Confirma `HttpOnly; Secure; SameSite=Lax`, publicación de una foto en Cloudinary con HTTP `200`, creación/edición/ocultación de producto y descarga del QR con la URL correcta. Haz un solo pedido en la tienda temporal, verifica el mensaje de WhatsApp y el cambio de estado en `/panel/pedidos`, y comprueba que el logout protege de nuevo el panel.
+3. Confirma que llega el correo de recuperación y que el enlace HTTPS permite entrar con la nueva contraseña. Verifica los destinos de soporte y renovación, y que un superadmin pueda activar el plan temporal. Registra el slug y los datos de prueba para que el superadmin autorizado pueda localizarlos al limpiar.
+
+Comprueba también la redirección completa y los encabezados:
+
+```bash
+curl -sSI 'http://catalogo.houseoconnection.dev/login?next=%2Fpanel'
+# 308 y Location: https://catalogo.houseoconnection.dev/login?next=%2Fpanel
+curl -sSI https://catalogo.houseoconnection.dev/login
+# 200 con Strict-Transport-Security y Content-Security-Policy
+```
 
 ---
 

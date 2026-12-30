@@ -2,6 +2,9 @@
   "name": "catalogo-whatsapp",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -9,8 +12,10 @@
     "db:up": "podman-compose up -d",
     "db:down": "podman-compose down",
     "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
     "db:seed": "prisma db seed",
     "db:studio": "prisma studio",
+    "smoke:prod": "node scripts/smoke-prod.mjs",
     "test": "node --test tests/qa-regresion.test.mjs"
   },
   "prisma": {
@@ -22,6 +27,7 @@
     "jose": "^6",
     "next": "^15",
     "nodemailer": "^11.4.0",
+    "prisma": "^6",
     "qrcode": "^1.5.4",
     "react": "^19",
     "react-dom": "^19",
@@ -30,7 +36,6 @@
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
     "postcss": "^8",
-    "prisma": "^6",
     "tailwindcss": "^4"
   }
 }
